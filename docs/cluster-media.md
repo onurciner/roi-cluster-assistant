@@ -8,12 +8,12 @@ replaces the theme gallery with one on/off switch. This page is the project's de
 ## Repo layout
 
 ```
-apps/roiteam_cluster_media/   app.json, main.js (entry), page.js (the switch), NOTICE, README, icon.png
-                  hud/         fonts/, layouts/media.json, previews/media.json (packed into hud.pack)
+apps/roiteam_cluster_media/   app.json, main.js (entry), page.js (the switches), NOTICE, README, icon.png
+                  hud/         fonts/ and layouts/media.json (packed into hud.pack)
 shared/           the cluster-render drawing engine; an app lists the files it needs in app.json "shared"
 kit/              the MGU App Kit this repository's apps share: runtime/ ships inside each app, tools/ builds it
 bench/            PC test bench (fake cluster-render + the kit's stub head unit), see bench/README.md
-tools/            bake_fonts.py re-bakes the app's fonts; previews.py shoots the layout picture
+tools/            bake_fonts.py re-bakes the app's fonts; previews.py can shoot an optional layout picture
 scripts/          deploy.sh pushes a layout file to the car over SSH
 docs/images/      the screenshots in the READMEs, taken from the bench
 mgu-repo.json     tells the Store how to build the app (iDrive 7 only)
@@ -63,15 +63,16 @@ sliders. Details in `bench/README.md`.
 
 ## The page and the switch
 
-`apps/roiteam_cluster_media/page.js` draws a 1600x520 canvas page with one switch. The switch sets
-the `hudLayout` setting, which is a **bool** in `app.json`:
+`apps/roiteam_cluster_media/page.js` draws a 1600x520 canvas page: the main switch on the left, and the
+album-art and speed-camera switches on the right. The main switch sets the `hudLayout`
+setting, which is a **bool** in `app.json`:
 
 - `true` = the Media overlay (`shared/hud.js`, `_chosenName()` -> `media`)
 - `false` = `off`, so nothing is drawn and BMW's own cluster shows
 
 The kit saves the value in `<data>/settings.json` and hands it to the engine, which rebuilds at once.
-The same setting is shown as a checkbox in the app's own HMI Settings screen (the switch is also
-usable from the iDrive controller there).
+Where the kit runs the screen (mgu-render), the separate Settings tab is left out: the page has every
+switch. On the HMI's standard layout the Settings button remains as the fallback for touchless units.
 
 ## The layout
 
@@ -116,12 +117,6 @@ Re-bake after changing sizes or characters:
 ```sh
 python3 tools/bake_fonts.py
 ```
-
-## Preview picture
-
-`tools/previews.py` shoots `hud/previews/media.json` from the bench (`{ big, small }`, deflated RGBA
-rows); the build packs it with `hud/` into `hud.pack`, and `shared/previews.js` inflates it for the
-centre-screen page.
 
 ## Adding another app
 

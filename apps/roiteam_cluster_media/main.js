@@ -23,6 +23,9 @@ mgu.run({
             return;
         }
         hud.start();
+        // The page carries every switch. Where the kit runs the screen (mgu-render), the Settings tab is
+        // redundant and left out; on the HMI's standard layout it stays as the fallback for touchless units.
+        ctx.hideButton('BTN_SETTINGS');
         new Page(ctx, hud, { title: ctx.spec.title, what: 'cluster' }).start();
         process.on('exit', () => { try { hud.stop(); } catch (e) { /* exiting anyway */ } });
     },

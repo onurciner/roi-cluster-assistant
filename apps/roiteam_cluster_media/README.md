@@ -33,22 +33,20 @@ cluster.
 
 ## The switch
 
-The centre-screen page is one switch, saved in the app's `data/settings.json`:
+The centre-screen page has the main switch plus the album-art and speed-camera switches, saved in the app's `data/settings.json`:
 
 - **On** builds the `media` layout and draws it through cluster-render.
 - **Off** releases the layout and draws nothing, so BMW's own cluster shows.
 
 The app keeps running in the background after the page is closed, so the cluster stays as last set.
-The first install starts **Off**, with BMW's own cluster. The same switch is offered in the app's
-**Settings** screen; album art and speed-camera warnings can be turned off there too.
+The first install starts **Off**, with BMW's own cluster. All three switches are on the page; where the kit runs the screen (mgu-render) there is no separate Settings tab. Without the renderer, the HMI Settings button remains as the fallback.
 
 <p align="center">
-  <img src="../../docs/images/page-cluster-media.png" width="49%" alt="Roiteam Cluster Media page with the switch on">
-  <img src="../../docs/images/page-cluster-media-off.png" width="49%" alt="Roiteam Cluster Media page with the switch off">
+  <img src="../../docs/images/page-cluster-media.png" width="49%" alt="Roiteam Cluster Media page with the main switch and media settings">
+  <img src="../../docs/images/page-cluster-media-off.png" width="49%" alt="Roiteam Cluster Media page with the main switch off">
   <br><sub>The centre-screen page: on draws the overlay, off returns BMW's own cluster.</sub>
 </p>
 
-<p align="center"><img src="../../docs/images/page-cluster-media-settings.png" width="900" alt="Roiteam Cluster Media Settings screen"><br><sub>Settings: the same switch plus album art and speed-camera warnings.</sub></p>
 
 ## Requirements
 

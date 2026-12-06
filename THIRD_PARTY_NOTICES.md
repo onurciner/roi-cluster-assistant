@@ -101,7 +101,7 @@ included. The data is shown on the car for personal use and is not redistributed
 
 ## Cluster Themes (bimmer-lab/apps)
 
-`apps/roiteam_cluster_media` (the app, its layouts, baked fonts and theme pictures), `shared/` (the
+`apps/roiteam_cluster_media` (the app, its layout and baked fonts), `shared/` (the
 drawing engine on cluster-render), `bench/`, `tools/`, `scripts/deploy.sh`, `docs/cluster-media.md`
 and `docs/images/` are taken from [bimmer-lab/apps](https://github.com/bimmer-lab/apps) at commit
 `ab81cee` (Cluster Themes 0.19.0): **MIT, Copyright (c) 2026 bimmer-lab**. Changed here: the app's

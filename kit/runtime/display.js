@@ -273,7 +273,7 @@ class Display {
         return !!(g && g.ready && g.native && g.touch && this.layout() === 'full' && g.screen.w === HMI.screen.w && g.screen.h === HMI.screen.h);
     }
     /** Settings is the header's last tab where the kit runs the screen (the app has a Settings button). */
-    hasSettings() { return !!(this.screen && (this.screen.buttons || []).some((b) => b[0] === 'BTN_SETTINGS')); }
+    hasSettings() { return !!(this.screen && (this.screen.buttons || []).some((b) => b[0] === 'BTN_SETTINGS') && !this.ownHidden.has('BTN_SETTINGS')); }
     /** The header's tabs: the app's, then Settings. { tabs, sel, badges, settings: index or -1 } */
     _tabList() {
         const base = this.tabInfo || { tabs: [], sel: -1, badges: [] };

@@ -1,16 +1,15 @@
 'use strict';
 /**
- * page.js - Cluster Media's centre-screen page: one switch.
+ * page.js - Cluster Media's centre-screen page: the main switch and the media settings.
  *
  * On draws the Media overlay on the right-hand media area of the instrument cluster. Off draws nothing,
  * so BMW's own cluster shows. The switch writes the "hudLayout" setting (true / false, see shared/hud.js
- * _chosenName); the engine listens and rebuilds at once. The page also shows a picture of the theme and
- * a short line about what the engine is doing.
+ * _chosenName); the engine listens and rebuilds at once. The right-hand panel carries the album-art
+ * and speed-camera switches, and a line about what the engine is doing.
  *
  * Drawn on the kit's canvas screen (kit/runtime/display.js). Plain Node 8, like the rest of the app.
  */
 const G = require('./kit/gauges');
-const previews = require('./previews');
 const themes = require('./kit/themes');
 
 const W = 1600;
@@ -50,11 +49,10 @@ class Page {
 
     /* ---------- state ---------- */
     isOn() { return this.hud.setting('hudLayout') === true; }
-    toggle() {
-        const on = !this.isOn();
-        this.ctx.settings.set('hudLayout', on);
-        this.kick();
-    }
+    get(key) { return this.ctx.settings.get(key) === true; }
+    set(key, value) { this.ctx.settings.set(key, value); this.kick(); }
+    toggle() { this.set('hudLayout', !this.isOn()); }
+    toggleSetting(key) { this.set(key, !this.get(key)); }
     statusLine() {
         if (!this.isOn()) return { text: "BMW's own instrument cluster", color: C.dim };
         if (this.hud.problem) return { text: 'Problem: ' + this.hud.problem, color: C.warn };
@@ -100,7 +98,7 @@ class Page {
         cv.circle(lx + 5, y + h - 30, 4, st.color);
         cv.text(line, lx + 18, y + h - 25, 15, st.color, { font: 'label', literal: true });
 
-        this.preview(cv, x + 748, y + 54, w - 748 - 48, bottom - y - 100, on);
+        this.settingsPanel(cv, x + 748, y + 54, w - 748 - 48, bottom - y - 100);
     }
 
     switchCard(cv, x, y, w, on) {
@@ -126,33 +124,61 @@ class Page {
             on ? '#ffffff' : C.dim, { align: on ? 'left' : 'right', font: 'bold', literal: true });
     }
 
-    preview(cv, x, y, w, h, on) {
-        const ph = Math.min(h - 96, w * 333 / 888), pw = ph * 888 / 333;
-        const px = x + (w - pw) / 2;
-        label(cv, x, y - 12, 'WHAT IT LOOKS LIKE');
-        cv.card(px - 8, y + 12, pw + 16, ph + 16, 14, [[0, '#0c1522'], [1, '#05080d']]);
-        const p = previews.get('media', 'big');
-        if (p) {
-            cv.image(p.id, px, y + 20, pw, ph);
-            if (!on) cv.fillRect(px, y + 20, pw, ph, '#00000073');
-        } else {
-            cv.roundRect(px, y + 20, pw, ph, 10, '#0a0f17');
-            cv.text('Cluster Media', px + pw / 2, y + 20 + ph / 2 + 8, 24, C.dim, { align: 'center', font: 'bold', literal: true });
+    /** The right-hand panel: the media switches from Settings, applied at once. */
+    settingsPanel(cv, x, y, w, h) {
+        label(cv, x, y - 12, 'SETTINGS');
+        const rh = 112, gap = 12;
+        this.settingRow(cv, x, y + 10, w, rh, 'coverArt', 'Album art',
+            this.get('coverArt') ? 'Covers shown · car cover first' : 'Covers hidden');
+        this.settingRow(cv, x, y + 10 + rh + gap, w, rh, 'speedCameras', 'Speed camera warnings',
+            this.get('speedCameras') ? 'Active · fixed cameras within 1 km' : 'Off · no camera alerts');
+        const fy = y + 10 + 2 * rh + gap + 24;
+        if (fy < y + h - 12) {
+            cv.circle(x + 5, fy - 5, 4, C.accent);
+            cv.text('Changes apply immediately.', x + 18, fy, 15, C.dim, { font: 'label', literal: true });
         }
-        cv.strokeRoundRect(px - 8, y + 12, pw + 16, ph + 16, 14, 1, A(C.accent, 0.28));
-        const cy = y + 20 + ph + 38;
-        cv.text("BMW's speed, map and gauges stay visible.", px, cy, 18, C.text, { literal: true });
-        cv.text('Only the right-hand media area is covered.', px, cy + 26, 16, C.dim, { literal: true });
-        cv.text(readyText(on), px, cy + 58, 15, on ? C.on : C.dim, { font: 'label', literal: true });
+    }
+
+    settingRow(cv, x, y, w, h, key, title, sub) {
+        const on = this.get(key);
+        cv.card(x, y, w, h, 18, on
+            ? [[0, A(C.accent, 0.14)], [1, A(C.accent, 0.02)]]
+            : [[0, '#ffffff08'], [1, '#ffffff02']]);
+        cv.strokeRoundRect(x, y, w, h, 18, 1, on ? A(C.accentHi, 0.42) : A(C.accent, 0.12));
+        this.rowIcon(cv, key, x + 24, y + (h - 42) / 2, on);
+        cv.text(title, x + 84, y + 46, 22, C.text, { font: 'bold', literal: true });
+        cv.text(sub, x + 84, y + 76, 15, on ? C.on : C.dim, { literal: true });
+        this.toggleSwitch(cv, x + w - 24 - 84, y + (h - 44) / 2, 84, 44, on);
+        cv.target(x, y, w, h, () => this.toggleSetting(key), 'set:' + key, 18);
+    }
+
+    toggleSwitch(cv, x, y, w, h, on) {
+        cv.roundRect(x, y, w, h, h / 2, on ? C.accentDeep : C.off);
+        if (on) cv.roundRect(x + 3, y + 3, w - 6, h - 6, (h - 6) / 2, A(C.accentHi, 0.18));
+        cv.strokeRoundRect(x, y, w, h, h / 2, 1, on ? A(C.accentHi, 0.8) : '#ffffff1c');
+        const kx = on ? x + w - h / 2 : x + h / 2;
+        if (on) cv.circle(kx, y + h / 2, h / 2 + 4, A(C.accent, 0.2));
+        cv.circle(kx, y + h / 2, h / 2 - 6, C.knob);
+    }
+
+    rowIcon(cv, key, x, y, on) {
+        const c = on ? C.accentHi : C.dim;
+        cv.roundRect(x, y, 42, 42, 12, on ? A(C.accent, 0.18) : '#ffffff0a');
+        cv.strokeRoundRect(x, y, 42, 42, 12, 1, on ? A(C.accentHi, 0.44) : '#ffffff12');
+        if (key === 'coverArt') {
+            cv.roundRect(x + 9, y + 9, 24, 24, 6, c);
+            cv.quad([[x + 17, y + 14], [x + 17, y + 28], [x + 28, y + 21], [x + 28, y + 21]], C.bg);
+        } else {
+            cv.roundRect(x + 8, y + 15, 26, 18, 4, c);
+            cv.roundRect(x + 14, y + 11, 8, 5, 2, c);
+            cv.circle(x + 21, y + 24, 5, C.bg);
+        }
     }
 }
 
 /* ---------- small pieces ---------- */
 function label(cv, x, y, s) {
     cv.text(s.toUpperCase(), x, y, 14, C.label, { font: 'bold', spacing: 2.4, literal: true });
-}
-function readyText(on) {
-    return on ? 'OVERLAY ON · BMW CLUSTER UNDERNEATH' : 'OVERLAY OFF · BMW CLUSTER IN FULL';
 }
 function fit(cv, s, size, w, font) {
     s = String(s || '');
