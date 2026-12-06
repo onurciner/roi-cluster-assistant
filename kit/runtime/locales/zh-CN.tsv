@@ -19,9 +19,7 @@ Ready	就绪
 PEAK	峰值
 FROM	起始
 WHEN	时间
-READ	读取
 FULL	满电
-RANGE	续航
 Tyres	轮胎
 Front	前轴
 FRONT	前轴
@@ -43,11 +41,9 @@ RIGHT	右
 ACCEL	加速
 BRAKE	制动
 TOP	最高
-Range	续航
 Signals	信号
 Totals	总计
 now	现在
-available	可用
 No answer	无响应
 no answer	无响应
 info	信息
@@ -89,8 +85,6 @@ up	升挡
 down	降挡
 Error	错误
 Gauges	仪表
-Fuel	燃油
 Back	返回
-not available	不可用
 page	页
 Confirm	确认

@@ -20,9 +20,7 @@ Ready	Готово
 PEAK	ПИК
 FROM	ОТ
 WHEN	КОГДА
-READ	ЧТЕНИЕ
 FULL	ПОЛНЫЙ
-RANGE	ЗАПАС
 Tyres	Шины
 Front	Перед
 FRONT	ПЕРЕД
@@ -45,11 +43,9 @@ ACCEL	РАЗГОН
 BRAKE	ТОРМОЖЕНИЕ
 TOP	МАКС.
 MIN	МИН
-Range	Запас хода
 Signals	Сигналы
 Totals	Итого
 now	сейчас
-available	доступно
 No answer	Нет ответа
 no answer	нет ответа
 info	инфо
@@ -93,7 +89,6 @@ Up	Вверх
 Down	Вниз
 Gauges	Приборы
 Layout	Макет
-Fuel	Топливо
 running	работает
 starting	запуск
 on	вкл.
@@ -105,8 +100,6 @@ ON	Вкл.
 Back	Назад
 Done	Готово
 number	число
-read	прочитано
 off	выкл.
 Error	Ошибка
 Confirm	Подтвердить
-not available	недоступно
