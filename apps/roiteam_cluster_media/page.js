@@ -2,7 +2,7 @@
 /**
  * page.js - Cluster Media's centre-screen page: the main switch and the media settings.
  *
- * On draws the Media overlay on the right-hand media area of the instrument cluster. Off draws nothing,
+ * On draws the Media overlay inside the right-hand tachometer's inner area. Off draws nothing,
  * so BMW's own cluster shows. The switch writes the "hudLayout" setting (true / false, see shared/hud.js
  * _chosenName); the engine listens and rebuilds at once. The right-hand panel carries the album-art
  * and speed-camera switches, and a line about what the engine is doing.

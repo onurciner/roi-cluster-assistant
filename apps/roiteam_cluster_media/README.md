@@ -11,12 +11,10 @@
 
 Working on it: [docs/cluster-media.md](../../docs/cluster-media.md).
 
-Roiteam Cluster Media puts a now-playing panel in the right-hand media area of the instrument cluster. BMW's
+Roiteam Cluster Media puts a now-playing panel in the right-hand tachometer inner area of the instrument cluster. BMW's
 speed, map, gauges, telltales and bottom strip stay visible around it. Open **Roiteam Cluster Media** from the
 apps menu on the centre screen and use the switch: **On** draws the overlay, **Off** returns BMW's own
 cluster.
-
-<p align="center"><img src="../../docs/images/cluster-media-example.png" width="900" alt="Cluster Media overlay and radar warning on the original cluster"></p>
 
 ## What it shows
 
@@ -32,7 +30,7 @@ cluster.
   the left speed gauge, then disappears after it is passed. Needs a GPS fix and internet for fresh
   camera data; the last answer is cached.
 - **Nothing else.** There is no full-screen background. BMW's own cluster is the backdrop, and only
-  the right-hand media area is covered.
+  only the tachometer's inner area is covered.
 
 ## The switch
 

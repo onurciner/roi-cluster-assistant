@@ -1,6 +1,6 @@
 # Roiteam · Cluster Media
 
-**Roiteam Cluster Media** adds a now-playing panel to the right-hand media area of the BMW iDrive 7
+**Roiteam Cluster Media** adds a now-playing panel to the right-hand tachometer inner area of the BMW iDrive 7
 instrument cluster. It is drawn over BMW's own cluster through
 [cluster-render](https://github.com/robertnisipeanu/idrive-apps), and it only reads from the car.
 
@@ -24,7 +24,7 @@ album-art and speed-camera switches.
 
 ## What it shows
 
-- **Album art** on the right-hand media area, from the car's own `COVER_FILE` first (CarPlay /
+- **Album art** in the tachometer's inner area, from the car's own `COVER_FILE` first (CarPlay /
   Android Auto, no internet needed) and then from Deezer, iTunes and MusicBrainz / Cover Art Archive.
 - **Now playing:** title, artist, elapsed and remaining time, and a thin progress bar.
 - **Synced lyrics (optional):** turn on **Lyrics** in the switches list to blur the cover across the panel and show the artist, title, current and next lyric lines from LRCLIB, with the progress bar at the bottom. Off by default; it needs internet.
@@ -37,7 +37,6 @@ album-art and speed-camera switches.
 
 <p align="center"><img src="docs/images/cluster-media-lyrics.png" width="900" alt="Roiteam Cluster Media lyrics view with a blurred cover background"><br><sub>Lyrics on: the cover blurs behind the artist, title, synced lines and progress.</sub></p>
 
-<p align="center"><img src="docs/images/cluster-media-example.png" width="900" alt="Roiteam Cluster Media overlay and speed-camera warning on the original cluster"><br><sub>On the car: the overlay plus a speed-camera warning, with BMW's own cluster still visible.</sub></p>
 
 <p align="center"><img src="docs/images/page-cluster-media.png" width="900" alt="Roiteam Cluster Media centre-screen page with the main switch and media settings"><br><sub>The centre-screen page: the main switch plus Lyrics, album art and speed-camera warnings.</sub></p>
 
