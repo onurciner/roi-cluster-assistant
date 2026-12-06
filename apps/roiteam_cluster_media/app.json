@@ -1,0 +1,228 @@
+{
+  "id": "roiteam_cluster_media",
+  "title": "Roiteam Cluster Media",
+  "description": "Roiteam Cluster Media adds a now-playing panel to the right-hand media area of BMW's iDrive 7 instrument cluster: album art, title, artist, progress and times, plus a speed-camera warning over the speed gauge. One switch on the centre screen turns the overlay on or off; off shows BMW's own cluster, unchanged.",
+  "version": "0.69.0",
+  "vendor": "custom",
+  "loggingId": "OAM1",
+  "iconGlyph": "RCM",
+  "locales": [
+    "en"
+  ],
+  "shared": [
+    "hud.js",
+    "hud_text.js",
+    "hud_data.js",
+    "hud_themes.js",
+    "layouts.js",
+    "shaders.js",
+    "icons.js",
+    "shift_score.js",
+    "demo_script.js",
+    "sun.js",
+    "cluster_render_client.js",
+    "calibration.js",
+    "visible.js",
+    "waze.js",
+    "weather.js",
+    "news.js",
+    "lyrics.js",
+    "jpeg.js",
+    "png.js",
+    "covers.js",
+    "media_player.js",
+    "galatasaray.js",
+    "uplink.js",
+    "net.js",
+    "nav.js",
+    "hud_nav.js",
+    "previews.js",
+    "sensors.js",
+    "badges.js",
+    "screen.js",
+    "runs.js",
+    "tz.js",
+    "holidays.js",
+    "vehicle_state.js",
+    "shift_cue.js",
+    "smart_temps.js",
+    "hud_holiday.js",
+    "garland.js",
+    "location.js",
+    "cameras.js"
+  ],
+  "signals": {
+    "de.bmw.infotainment.vehicle.CDS": {
+      "statusEngineSpeed2": "rs",
+      "statusEngineTemperature": "rs"
+    },
+    "de.bmw.infotainment.vehicle.CDS2": {
+      "statusLongitudinalAccelerationMassCenter": "rs",
+      "statusLateralAccelerationMassCenter": "rs"
+    },
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "statusCarSpeed2": "rs"
+    },
+    "de.bmw.infotainment.drivingexcitement.FES": {
+      "statusSwitchDriveDynamicSport2": "rs",
+      "statusActualValueTorque2": "rs",
+      "statusFESVehicleDynamicSwitchHMI": "rs",
+      "statusVehicleDynamicEngine": "rs"
+    },
+    "de.bmw.infrastructure.VehicleInformation": {
+      "statusGearboxDrive": "s",
+      "DataPowerTrain2": "s"
+    },
+    "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {
+      "_instances": "SystemFunctionsInternalTasuInst1",
+      "_methods": [
+        "sendTasuRequest"
+      ],
+      "_broadcasts": [
+        "sendTasuResponse"
+      ]
+    },
+    "de.bmw.infotainment.KombiIF": {
+      "statusRangeTankStatus": "rs"
+    },
+    "de.bmw.infotainment.vehicle.Vehicle": {
+      "statusNewCurrentUnitsStatusExt": "rs",
+      "_optional": "the car's pressure and temperature units, for the tyre block"
+    },
+    "de.bmw.infotainment.misc.MDrive": {
+      "dataDisplayGearbox": "s",
+      "controlDisplayMSystems": "rs",
+      "_optional": "S or M next to the gear; controlDisplayMSystems: an M car's drive mode (issue #8)"
+    },
+    "de.bmw.infotainment.hmi.hmimediastate.HmiMediaState": {
+      "_instances": "HMI_CID",
+      "playerMetadata": "rs",
+      "trackProgress": "rs",
+      "_optional": "now playing (title, artist, progress) in the Cluster Media panel"
+    },
+    "de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer": {
+      "_optional": "the car's own COVER_FILE, the first album-art source",
+      "_instances": "*",
+      "currentItemMetadata": "rs"
+    },
+    "de.bmw.infotainment.vehicle.TPMS": {
+      "statusTyrePressure": "rs",
+      "statusTyreTemperature": "rs",
+      "_optional": "not shown by the media overlay; kept for the shared engine's data set"
+    },
+    "de.bmw.infrastructure.EnvironmentalInformation": {
+      "ExteriorTemperature": "s"
+    },
+    "de.bmw.infrastructure.VehicleCondition": {
+      "VehicleCondition": "s",
+      "_optional": "the car switching off: no new layer while it does (cluster-render's switch-off guard)"
+    },
+    "de.bmw.infotainment.GPSData": {
+      "_optional": "the car's position for speed-camera warnings",
+      "_instances": [
+        "1"
+      ],
+      "GPSPositionCAN": "rs",
+      "GPSPositionExtendedCAN": "rs",
+      "gpsRawData": "s"
+    },
+    "de.bmw.infotainment.navigation.positioning.Positioning": {
+      "_optional": "the navigation position for speed-camera warnings",
+      "_instances": [
+        "Main_Instance"
+      ],
+      "currentLocation": "rs"
+    },
+    "de.bmw.infotainment.navigation.navigationstatus.NavigationStatus": {
+      "_optional": "the navigation position for speed-camera warnings",
+      "_instances": [
+        "1"
+      ],
+      "currentLocation": "rs"
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "Roiteam Cluster Media",
+      "buttons": [
+        [
+          "BTN_SETTINGS",
+          "Settings"
+        ]
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "hudLayout",
+      "label": "Cluster Media",
+      "type": "bool",
+      "default": false,
+      "reset": 1
+    },
+    {
+      "key": "coverArt",
+      "label": "Album art",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "speedCameras",
+      "label": "Speed camera warnings",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "redline",
+      "label": "Redline (demo)",
+      "type": "number",
+      "default": 7000,
+      "hidden": true
+    },
+    {
+      "key": "shiftBefore",
+      "label": "Shift point before redline",
+      "type": "number",
+      "default": 300,
+      "hidden": true
+    },
+    {
+      "key": "coldGuard",
+      "label": "Cold-engine rev guard",
+      "type": "bool",
+      "default": true,
+      "hidden": true
+    },
+    {
+      "key": "demo",
+      "label": "Demo data",
+      "type": "choice",
+      "default": "auto",
+      "hidden": true,
+      "options": [
+        [
+          "auto",
+          "Auto (until the car sends data)"
+        ],
+        [
+          "on",
+          "On"
+        ],
+        [
+          "off",
+          "Off"
+        ]
+      ]
+    }
+  ],
+  "config": {
+    "target": "panel",
+    "statusName": "Cluster Media",
+    "socketPath": "/dev/shm/cluster-render/render.sock",
+    "clusterLayout": "media",
+    "_comment": "target panel: the whole 1920x720 instrument cluster. socketPath: cluster-render's documented default. clusterLayout: the one cluster layout this app draws (the Media overlay)."
+  },
+  "internet": true
+}

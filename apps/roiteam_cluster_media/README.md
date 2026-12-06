@@ -1,0 +1,81 @@
+# Roiteam Cluster Media
+
+<img src="icon.png" width="72" align="left" alt="Roiteam Cluster Media icon">
+
+> **Roiteam Cluster Media is built on [bimmer-lab](https://github.com/bimmer-lab/apps)'s Cluster Themes**, and
+> all credit for the drawing engine, the bench, the tools and the original Media overlay goes to
+> bimmer-lab, with the projects they build on listed in [NOTICE](NOTICE). This repository keeps only
+> the Media overlay and replaces the theme gallery with one on/off switch.
+>
+> iDrive 7 only. Install **cluster-render** 0.5.1 or newer first (Store source `robertnisipeanu/idrive-apps`).
+
+Working on it: [docs/cluster-media.md](../../docs/cluster-media.md).
+
+Roiteam Cluster Media puts a now-playing panel in the right-hand media area of the instrument cluster. BMW's
+speed, map, gauges, telltales and bottom strip stay visible around it. Open **Roiteam Cluster Media** from the
+apps menu on the centre screen and use the switch: **On** draws the overlay, **Off** returns BMW's own
+cluster.
+
+<p align="center"><img src="../../docs/images/cluster-media-example.png" width="900" alt="Cluster Media overlay and radar warning on the original cluster"></p>
+
+## What it shows
+
+- **Album art.** The car's own `COVER_FILE` first (CarPlay's JPEG or Android Auto's PNG, no internet
+  needed), then Deezer, iTunes and MusicBrainz / Cover Art Archive. Covers are decoded and cached on
+  the car.
+- **Now playing.** Title, artist, a thin progress bar and the elapsed / remaining time from the head
+  unit's media state.
+- **Speed-camera warning.** A fixed camera from OpenStreetMap within 1 km ahead shows a red card over
+  the left speed gauge, then disappears after it is passed. Needs a GPS fix and internet for fresh
+  camera data; the last answer is cached.
+- **Nothing else.** There is no full-screen background. BMW's own cluster is the backdrop, and only
+  the right-hand media area is covered.
+
+## The switch
+
+The centre-screen page is one switch, saved in the app's `data/settings.json`:
+
+- **On** builds the `media` layout and draws it through cluster-render.
+- **Off** releases the layout and draws nothing, so BMW's own cluster shows.
+
+The app keeps running in the background after the page is closed, so the cluster stays as last set.
+The first install starts **Off**, with BMW's own cluster. The same switch is offered in the app's
+**Settings** screen; album art and speed-camera warnings can be turned off there too.
+
+<p align="center">
+  <img src="../../docs/images/page-cluster-media.png" width="49%" alt="Roiteam Cluster Media page with the switch on">
+  <img src="../../docs/images/page-cluster-media-off.png" width="49%" alt="Roiteam Cluster Media page with the switch off">
+  <br><sub>The centre-screen page: on draws the overlay, off returns BMW's own cluster.</sub>
+</p>
+
+<p align="center"><img src="../../docs/images/page-cluster-media-settings.png" width="900" alt="Roiteam Cluster Media Settings screen"><br><sub>Settings: the same switch plus album art and speed-camera warnings.</sub></p>
+
+## Requirements
+
+- BMW MGU head unit on **iDrive 7**.
+- [cluster-render](https://github.com/robertnisipeanu/idrive-apps) **0.5.1 or newer**.
+- Internet for online album art and fresh speed-camera data; the car's own cover works offline.
+
+## Development
+
+The app is `apps/roiteam_cluster_media`; its one layout is
+`apps/roiteam_cluster_media/hud/layouts/media.json` and its page is
+`apps/roiteam_cluster_media/page.js`. The engine and widget reference are in `shared/hud.js`.
+
+```sh
+python3 kit/tools/build.py --preview-only roiteam_cluster_media
+node kit/tools/test_cluster_media.js
+node bench/server.js
+```
+
+See [docs/cluster-media.md](../../docs/cluster-media.md) for the repository layout, the build, the
+bench and the layout format.
+
+## Credits and licences
+
+Cluster Themes and its Media overlay are bimmer-lab's work (MIT, Copyright (c) 2026 bimmer-lab).
+Cluster renderer and its client are [robertnisipeanu/idrive-apps](https://github.com/robertnisipeanu/idrive-apps)
+(MPL-2.0 for the client); the MGU App Kit and emulator are
+[cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) (MIT).
+The complete notices are in [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
+BMW's SDK and packages containing it are never published in this repository.

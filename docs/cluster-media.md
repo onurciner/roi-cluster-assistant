@@ -1,0 +1,140 @@
+# Roiteam Cluster Media: developing
+
+Roiteam Cluster Media (`apps/roiteam_cluster_media`) is built on
+[bimmer-lab/apps](https://github.com/bimmer-lab/apps)' Cluster Themes (0.19.0, commit `ab81cee`, MIT).
+This repository keeps the drawing engine, the bench and the tools, keeps only the Media overlay, and
+replaces the theme gallery with one on/off switch. This page is the project's development notes.
+
+## Repo layout
+
+```
+apps/roiteam_cluster_media/   app.json, main.js (entry), page.js (the switch), NOTICE, README, icon.png
+                  hud/         fonts/, layouts/media.json, previews/media.json (packed into hud.pack)
+shared/           the cluster-render drawing engine; an app lists the files it needs in app.json "shared"
+kit/              the MGU App Kit this repository's apps share: runtime/ ships inside each app, tools/ builds it
+bench/            PC test bench (fake cluster-render + the kit's stub head unit), see bench/README.md
+tools/            bake_fonts.py re-bakes the app's fonts; previews.py shoots the layout picture
+scripts/          deploy.sh pushes a layout file to the car over SSH
+docs/images/      the screenshots in the READMEs, taken from the bench
+mgu-repo.json     tells the Store how to build the app (iDrive 7 only)
+```
+
+## Build
+
+`python3 kit/tools/build.py roiteam_cluster_media` builds the app into `dist/`. It needs an
+`oap-sdk/` folder: on the car the Store makes the real one from a BMW app. Without one,
+`--preview-only` stages the app in `dist/roiteam_cluster_media/` (nothing installable), which is what
+the bench and the tests run.
+
+## Signals and the unit's catalog
+
+BMW's app manager installs an app against the head unit's interface catalog
+(`/etc/oap/someip/someip-interfaces.json`) and refuses the whole app for one field, method, access or
+instance of `app.json` `"signals"` that the catalog lacks. The Store shows only the first line of that
+refusal: `generateSomeipInterfaces::generateSomeipInterfaces({ userId: ...`.
+
+- An interface is asked for by instance `1` unless its entry names one (`"_instances": "HMI_CID"`);
+  `kit/runtime/car.js` opens `1` too unless the engine passes `$instance` with the same name
+  (`shared/hud.js`, `MEDIA_INSTANCE`).
+- `kit/tools/build.py` `fit_to_unit()` takes out of the manifest what the catalog of the unit it
+  builds on lacks, prints it, and writes `kit/missing-interfaces.json`, which the app logs at each
+  start. On a PC there is no catalog and nothing is taken out.
+- To check the app against a catalog copied from a car (`scp root@<unit>:/etc/oap/someip/someip-interfaces.json captures/`,
+  gitignored):
+
+```sh
+MGU_SOMEIP_CATALOG=captures/someip-interfaces.json python3 kit/tools/build.py --preview-only roiteam_cluster_media
+```
+
+  A line `this unit has no ... - built without it: ...` names each thing that unit lacks; no such line
+  means the manifest fits.
+
+## Test on the PC
+
+```sh
+node bench/server.js                   # then open http://localhost:8078
+node kit/tools/test_cluster_media.js  # the same start without a browser: the Media layout's layers reach the bench
+```
+
+The bench stages the app with the kit and runs it in the kit's stub head unit against a fake
+cluster-render (`BENCH_NODE` names a Node 8.16.2, the car's version, to run it on). The page shows the
+cluster with the app's real pixels and shaders, the centre-screen page and settings, and signal
+sliders. Details in `bench/README.md`.
+
+## The page and the switch
+
+`apps/roiteam_cluster_media/page.js` draws a 1600x520 canvas page with one switch. The switch sets
+the `hudLayout` setting, which is a **bool** in `app.json`:
+
+- `true` = the Media overlay (`shared/hud.js`, `_chosenName()` -> `media`)
+- `false` = `off`, so nothing is drawn and BMW's own cluster shows
+
+The kit saves the value in `<data>/settings.json` and hands it to the engine, which rebuilds at once.
+The same setting is shown as a checkbox in the app's own HMI Settings screen (the switch is also
+usable from the iDrive controller there).
+
+## The layout
+
+`apps/roiteam_cluster_media/hud/layouts/media.json` (`schemaVersion: 2`) is the only layout. It is an
+**overlay**: its theme (`media`, `shared/hud_themes.js`) has `"overlay": true`, so the engine draws
+only the widgets' own rectangles and never a full-screen background. BMW's cluster stays visible
+around it.
+
+The widgets:
+
+- `panel` (box): the black rounded card over BMW's media area.
+- `cover` (coverart): the album cover.
+- `head`, `title`, `artist`, `no_media`, `no_media_sub`, `elapsed`, `left` (text): now playing.
+- `progress` (meter): the track progress bar.
+- `radar_warning` (radar): the speed-camera card over the left speed gauge.
+
+Widget types, colour roles and tokens are documented in the header of `shared/hud.js`;
+`shared/layouts.js` checks the layout and refuses a bad one with the reason.
+
+To try an edited layout on the car without reinstalling:
+
+```sh
+./scripts/deploy.sh root@<car-ip-or-hostname> media.json
+```
+
+The file lands in the app's `data/layouts/` on the car, overrides the built-in layout of the same
+name, and the running app reloads it by itself.
+
+### Visibility check
+
+Not every pixel of the cluster reaches the driver's eye: on the cluster the hood hides the top corners
+(down to y 273 at the left edge and y 240 at the right, nothing at the center), BMW paints a solid black
+gear box over us at x 1406-1597 y 342-419 and its seat-belt light at x 587-626 y 663-700. These numbers,
+measured from car photos on Nov 5 2026, live in `shared/visible.js`; `layouts.js` logs one warning per
+widget under the hood, under the box or outside the HUD window and never refuses a layout for it.
+
+## Fonts
+
+Barlow, pre-baked into alpha atlases by `tools/bake_fonts.py` (the car never rasterizes fonts).
+Re-bake after changing sizes or characters:
+
+```sh
+python3 tools/bake_fonts.py
+```
+
+## Preview picture
+
+`tools/previews.py` shoots `hud/previews/media.json` from the bench (`{ big, small }`, deflated RGBA
+rows); the build packs it with `hud/` into `hud.pack`, and `shared/previews.js` inflates it for the
+centre-screen page.
+
+## Adding another app
+
+1. Make `apps/<id>/` with an `app.json` (id, title, version, signals, screens, settings) and a
+   `main.js` that calls `mgu.run`. An app that draws through cluster-render lists the engine files in
+   `"shared"` and sets `config.target` (`hud` or `panel`).
+2. Build it once by hand to check it.
+3. The Store picks it up from `apps/*` on its next refresh, as an app for iDrive 7 and 8 that needs a
+   renderer (`mgu-repo.json`). An app for iDrive 7 only, like this one, is left out of that pattern
+   (`exclude`) and gets its own entry under `components`.
+
+## Crash safety
+
+The kit turns an uncaught exception into an app exit, and on the car a second unexpected exit uninstalls
+the app. Every timer, event and widget in the engine runs inside a guard that logs the error and carries
+on.

@@ -1,0 +1,33 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node kit/tools/test_runtime.js
+      - name: build.py output - the iDrive 7 description and manifest unchanged, the iDrive 8 ones by Hmi8's rules
+        run: python3 kit/tools/test_build.py
+      - name: What a unit's interface catalog lacks comes out of the manifest (or BMW's installer refuses the app)
+        run: python3 kit/tools/test_fit_to_unit.py
+      - name: The start sequence on both SDK shapes (iDrive 7 as before, iDrive 8's lifecycle)
+        run: node kit/tools/test_start.js
+      - name: Locale catalogs match their TSVs and hold only strings this repository shows
+        run: |
+          python3 kit/tools/sync_locales.py
+          git diff --exit-code -- kit/runtime/locales
+          python3 kit/tools/prune_locales.py --check
+      - run: node kit/tools/test_locales.js
+      - name: Roiteam Cluster Media - staged with its shared engine, started, its Media overlay on a stand-in cluster-render
+        run: node kit/tools/test_cluster_media.js
+      - name: Roiteam Cluster Media - no effect shader reaches a mark that crashed a cluster
+        run: node tools/shader_budget.js
+      - run: python3 kit/tools/build.py --preview-only
