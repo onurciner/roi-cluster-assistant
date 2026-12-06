@@ -26,3 +26,7 @@ kit/tools/.font-cache/
 # Claude Code's local files
 .claude/
 CLAUDE.md
+/.idea/.gitignore
+/.idea/modules.xml
+/.idea/roi-cluster-assistant.iml
+/.idea/vcs.xml

@@ -33,6 +33,8 @@ nothing and BMW's original cluster comes back, exactly as it was.
 
 <p align="center"><img src="docs/images/cluster-media.png" width="900" alt="Roiteam Cluster Media overlay over BMW's instrument cluster"></p>
 
+<p align="center"><img src="docs/images/cluster-media-example.png" width="900" alt="Roiteam Cluster Media overlay and speed-camera warning on the original cluster"><br><sub>On the car: the overlay plus a speed-camera warning, with BMW's own cluster still visible.</sub></p>
+
 <p align="center"><img src="docs/images/page-cluster-media.png" width="900" alt="Roiteam Cluster Media centre-screen page with the on/off switch"><br><sub>The centre-screen page: one switch, saved between drives.</sub></p>
 
 <p align="center"><img src="docs/images/page-cluster-media-settings.png" width="900" alt="Roiteam Cluster Media Settings screen"><br><sub>Settings: the same switch, album art and speed-camera warnings.</sub></p>
