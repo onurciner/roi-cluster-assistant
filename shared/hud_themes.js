@@ -23,6 +23,7 @@ const THEMES = {
         rev: { from: [66, 146, 255], to: [130, 205, 255] },
         bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [62, 74, 92, 255], head: [10, 14, 20, 255],
         ink: [243, 246, 250, 255], accent: [66, 146, 255, 255], accent2: [166, 214, 255, 255], well: [0, 0, 0, 255],
+        panelGlass: [0, 0, 0, 132], // lyrics on: a dark glass over the blurred cover (text stays readable)
         overlay: true,              // draws only its own area; BMW's cluster stays visible around it
     },
 };

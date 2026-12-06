@@ -25,6 +25,9 @@ cluster.
   the car.
 - **Now playing.** Title, artist, a thin progress bar and the elapsed / remaining time from the head
   unit's media state.
+- **Synced lyrics.** Off by default. Turn on **Lyrics** and the cover blurs behind the panel, with the
+  artist, title, current and next lyric lines from LRCLIB, and the progress bar at the bottom. Needs
+  internet; the last lyrics are cached.
 - **Speed-camera warning.** A fixed camera from OpenStreetMap within 1 km ahead shows a red card over
   the left speed gauge, then disappears after it is passed. Needs a GPS fix and internet for fresh
   camera data; the last answer is cached.
@@ -33,13 +36,13 @@ cluster.
 
 ## The switch
 
-The centre-screen page has the main switch plus the album-art and speed-camera switches, saved in the app's `data/settings.json`:
+The centre-screen page has the main switch plus the Lyrics, album-art and speed-camera switches, saved in the app's `data/settings.json`:
 
 - **On** builds the `media` layout and draws it through cluster-render.
 - **Off** releases the layout and draws nothing, so BMW's own cluster shows.
 
 The app keeps running in the background after the page is closed, so the cluster stays as last set.
-The first install starts **Off**, with BMW's own cluster. All three switches are on the page; where the kit runs the screen (mgu-render) there is no separate Settings tab. Without the renderer, the HMI Settings button remains as the fallback.
+The first install starts **Off**, with BMW's own cluster. The main switch and the three media switches are on the page; where the kit runs the screen (mgu-render) there is no separate Settings tab. Without the renderer, the HMI Settings button remains as the fallback.
 
 <p align="center">
   <img src="../../docs/images/page-cluster-media.png" width="49%" alt="Roiteam Cluster Media page with the main switch and media settings">
@@ -47,12 +50,14 @@ The first install starts **Off**, with BMW's own cluster. All three switches are
   <br><sub>The centre-screen page: on draws the overlay, off returns BMW's own cluster.</sub>
 </p>
 
+<p align="center"><img src="../../docs/images/cluster-media-lyrics.png" width="900" alt="Roiteam Cluster Media lyrics view"><br><sub>Lyrics on: a blurred cover behind artist, title, synced lines and progress.</sub></p>
+
 
 ## Requirements
 
 - BMW MGU head unit on **iDrive 7**.
 - [cluster-render](https://github.com/robertnisipeanu/idrive-apps) **0.5.1 or newer**.
-- Internet for online album art and fresh speed-camera data; the car's own cover works offline.
+- Internet for online album art, synced lyrics and fresh speed-camera data; the car's own cover works offline.
 
 ## Development
 

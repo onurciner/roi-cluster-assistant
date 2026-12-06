@@ -64,7 +64,7 @@ sliders. Details in `bench/README.md`.
 ## The page and the switch
 
 `apps/roiteam_cluster_media/page.js` draws a 1600x520 canvas page: the main switch on the left, and the
-album-art and speed-camera switches on the right. The main switch sets the `hudLayout`
+Lyrics, album-art and speed-camera switches on the right. The main switch sets the `hudLayout`
 setting, which is a **bool** in `app.json`:
 
 - `true` = the Media overlay (`shared/hud.js`, `_chosenName()` -> `media`)
@@ -81,12 +81,25 @@ switch. On the HMI's standard layout the Settings button remains as the fallback
 only the widgets' own rectangles and never a full-screen background. BMW's cluster stays visible
 around it.
 
-The widgets:
+The widgets, off (`lyrics` false, the default):
 
 - `panel` (box): the black rounded card over BMW's media area.
 - `cover` (coverart): the album cover.
 - `head`, `title`, `artist`, `no_media`, `no_media_sub`, `elapsed`, `left` (text): now playing.
 - `progress` (meter): the track progress bar.
+
+On (`lyrics` true):
+
+- `panel_lyrics_bg` (coverbg, `full`, `radius`, `dim`): the album cover blurred across the panel.
+- `panel_lyrics_glass` (box, `fill: panelGlass`): a dark glass over the blur, so the text stays readable.
+- `artist_lyrics`, `title_lyrics` (text): artist and song name over the glass.
+- `lyric_now`, `lyric_next` .. `lyric_next4` (text, `font: lyric`): the synced lines around the current
+  time, from LRCLIB; `{{lyricNow}}` also carries the searching / no-lyrics / instrumental states.
+- `progress` and the times stay at the bottom. The sharp `cover`, off-state `title`/`artist` and the
+  opaque `panel` are hidden by their `"toggle": "!lyrics"`.
+
+Everywhere:
+
 - `radar_warning` (radar): the speed-camera card over the left speed gauge.
 
 Widget types, colour roles and tokens are documented in the header of `shared/hud.js`;
@@ -112,6 +125,9 @@ widget under the hood, under the box or outside the HUD window and never refuses
 ## Fonts
 
 Barlow, pre-baked into alpha atlases by `tools/bake_fonts.py` (the car never rasterizes fonts).
+The `lyric` font (Barlow Semi Condensed Medium, 15 px) carries every printable ASCII character, so
+lyrics with commas, apostrophes and question marks draw; accented letters and Turkish characters are
+folded to ASCII by `shared/lyrics.js`.
 Re-bake after changing sizes or characters:
 
 ```sh

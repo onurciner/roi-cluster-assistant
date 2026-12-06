@@ -5,8 +5,8 @@ instrument cluster. It is drawn over BMW's own cluster through
 [cluster-render](https://github.com/robertnisipeanu/idrive-apps), and it only reads from the car.
 
 The app has one job: the Media overlay. A switch on the centre screen turns it on; **Off** draws
-nothing and BMW's original cluster comes back, exactly as it was. The same page carries the album-art
-and speed-camera switches.
+nothing and BMW's original cluster comes back, exactly as it was. The same page carries the Lyrics,
+album-art and speed-camera switches.
 
 > **Separate package:** this app is `roiteam_cluster_media`, with its own data folder, logging id
 > (`OAM1`) and Store component. It can be installed alongside a `roiteam_cluster` package without
@@ -27,6 +27,7 @@ and speed-camera switches.
 - **Album art** on the right-hand media area, from the car's own `COVER_FILE` first (CarPlay /
   Android Auto, no internet needed) and then from Deezer, iTunes and MusicBrainz / Cover Art Archive.
 - **Now playing:** title, artist, elapsed and remaining time, and a thin progress bar.
+- **Synced lyrics (optional):** turn on **Lyrics** in the switches list to blur the cover across the panel and show the artist, title, current and next lyric lines from LRCLIB, with the progress bar at the bottom. Off by default; it needs internet.
 - **A speed-camera warning** over the left speed gauge when a fixed camera is within 1 km ahead.
   Needs a GPS fix; camera data is cached.
 - **Nothing else.** BMW's speed, map, gauges, telltales and bottom strip stay visible; the overlay
@@ -34,9 +35,11 @@ and speed-camera switches.
 
 <p align="center"><img src="docs/images/cluster-media.png" width="900" alt="Roiteam Cluster Media overlay over BMW's instrument cluster"></p>
 
+<p align="center"><img src="docs/images/cluster-media-lyrics.png" width="900" alt="Roiteam Cluster Media lyrics view with a blurred cover background"><br><sub>Lyrics on: the cover blurs behind the artist, title, synced lines and progress.</sub></p>
+
 <p align="center"><img src="docs/images/cluster-media-example.png" width="900" alt="Roiteam Cluster Media overlay and speed-camera warning on the original cluster"><br><sub>On the car: the overlay plus a speed-camera warning, with BMW's own cluster still visible.</sub></p>
 
-<p align="center"><img src="docs/images/page-cluster-media.png" width="900" alt="Roiteam Cluster Media centre-screen page with the main switch and media settings"><br><sub>The centre-screen page: the main switch, album art and speed-camera warnings.</sub></p>
+<p align="center"><img src="docs/images/page-cluster-media.png" width="900" alt="Roiteam Cluster Media centre-screen page with the main switch and media settings"><br><sub>The centre-screen page: the main switch plus Lyrics, album art and speed-camera warnings.</sub></p>
 
 ## Use
 
@@ -45,7 +48,7 @@ Open **Roiteam Cluster Media** from the apps menu on the centre screen.
 - **On / Off:** the switch in the middle of the page. On shows the overlay on the cluster and Off
   returns BMW's own cluster.
 - The choice is saved, so the app comes back the same way after the car is switched off and on.
-- All three switches are on the centre-screen page. Where the kit runs the screen (mgu-render), the separate Settings tab is left out; on the HMI fallback it stays reachable.
+- The main switch and the three media switches (Lyrics, Album art, Speed camera warnings) are on the centre-screen page. Where the kit runs the screen (mgu-render), the separate Settings tab is left out; on the HMI fallback it stays reachable.
 
 The app keeps running in the background after the page is closed, so the cluster stays as last set.
 

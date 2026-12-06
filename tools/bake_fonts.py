@@ -33,6 +33,8 @@ CLUSTER_FONTS = [
     ('v_label', 'BarlowSemiCondensed-SemiBold.ttf', 19, UPPER + LOWER + DIGITS + ' °%/.-'),
     ('r_label', 'BarlowSemiCondensed-SemiBold.ttf', 24, UPPER + LOWER + DIGITS + '/°%.: -'),
     ('v_time', 'Michroma-Regular.ttf', 16, DIGITS + ':-', 1),
+    # Cluster Media lyrics: every printable ASCII, so commas, apostrophes and question marks draw too.
+    ('lyric', 'BarlowSemiCondensed-Medium.ttf', 15, ''.join(chr(i) for i in range(32, 127))),
 ]
 FONTS = {'roiteam_cluster_media': CLUSTER_FONTS}
 PAD = 2

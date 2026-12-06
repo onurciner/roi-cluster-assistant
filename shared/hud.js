@@ -135,8 +135,10 @@
  *             further out as the value climbs; "color" / "color2" roles (accent / accent2), "trackColor" for the ring.
  *   aurum     effect layer (shaders.js aurum): the Aurum backdrop: a radial sunburst, rings, a diamond frame,
  *             speed and rev arcs; the layout's map window is cut with a gold rim.
- *   coverbg   effect layer (shaders.js coverbg): Nocturne's right half, the album cover (car first, then online) blurred and stretched,
+ *   coverbg   effect layer (shaders.js coverbg): the album cover (car first, then online) blurred and stretched,
  *             fading into black; samples the 128x128 RGBA cover asset (u_cover, u_has) and cuts the map and gear holes.
+ *             "full": true covers its whole widget at one alpha (for the Cluster Media lyrics panel), "radius" rounds
+ *             its corners and "dim" (0..0.9) darkens the cover under text.
  *   coverart  effect layer (shaders.js coverart): the sharp 128x128 online cover, from the same asset; a quiet vinyl
  *             placeholder while there is no answer.
  *   weathersky effect layer (shaders.js weathersky): the Horizon theme's whole backdrop or Dusk's left panel, the sky
@@ -2533,6 +2535,9 @@ class HudApp {
         } else if (w.type === 'coverbg') {
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_has', [this.covers && this.covers.rgba() ? 1 : 0]);
+            c.uniform(ref, 'u_full', [w.full === true ? 1 : 0]);
+            c.uniform(ref, 'u_radius', [isNum(w.radius) && w.radius > 0 ? w.radius : 0]);
+            c.uniform(ref, 'u_dim', [isNum(w.dim) ? Math.max(0, Math.min(0.9, w.dim)) : 0]);
             c.uniform(ref, 'u_hole', this._hole(w));
             c.uniform(ref, 'u_holeR', [this._holeRadius(w)]);
             c.uniform(ref, 'u_hole2', this._hole2(w));

@@ -20,7 +20,7 @@
     </container>
     <container id="8" type="state" widget="LT_State_Wide">
         <property id="9" value="1"/>
-        <layoutGroup id="14" name="List">
+        <layoutGroup id="15" name="List">
             <property id="3" value="1"/>
             <component id="9" type="checkBox" widget="LT_CheckBox_1Row">
                 <property id="2" value="1"/>
@@ -34,13 +34,17 @@
                 <property id="2" value="1"/>
                 <property id="3" value="2"/>
             </component>
-            <component id="12" type="button" widget="LT_Button_2Row_2Text">
+            <component id="12" type="checkBox" widget="LT_CheckBox_1Row">
+                <property id="2" value="1"/>
+                <property id="3" value="2"/>
+            </component>
+            <component id="13" type="button" widget="LT_Button_2Row_2Text">
                 <property id="2" value="1"/>
                 <property id="3" value="2"/>
             </component>
         </layoutGroup>
-        <layoutGroup id="15" name="Titlebar">
-            <component id="13" type="title"/>
+        <layoutGroup id="16" name="Titlebar">
+            <component id="14" type="title"/>
         </layoutGroup>
     </container>
 </application>

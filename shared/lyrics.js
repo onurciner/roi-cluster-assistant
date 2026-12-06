@@ -1,6 +1,6 @@
 'use strict';
 /**
- * lyrics.js - synced lyrics for the Paw, Horizon and Nocturne now-playing cards (online, LRCLIB).
+ * lyrics.js - synced lyrics for the Cluster Media panel (online, LRCLIB).
  *
  * The car's HmiMediaState gives the song's title, artist and progress, but no lyrics. This asks LRCLIB
  * (lrclib.net, no key, no account) for the track's synced lyrics, keeps the answer in <data>/lyrics.json, and
@@ -17,20 +17,25 @@ const path = require('path');
 const Net = require('./net');
 
 const API_HOST = 'lrclib.net';
-const USER_AGENT = 'ClusterThemes/0.67.0 (https://github.com/onurciner/roi-cluster)';
+const USER_AGENT = 'RoiteamClusterMedia/0.1.0 (https://github.com/onurciner/roi-cluster-assistant)';
 const TIMEOUT_MS = 12000;
 const CACHE_MAX = 40;
 const FOUND_TTL = 30 * 24 * 60 * 60 * 1000;    // a found song's lyrics change rarely
 const MISS_TTL = 24 * 60 * 60 * 1000;           // ask again tomorrow for a song LRCLIB did not have
 const isNum = (v) => typeof v === 'number' && isFinite(v);
 
-/** One line of text: no newlines, no tabs, a sane length. */
+/** One line of text: no newlines, no tabs, a sane length. Folded to the baked fonts (ASCII). */
+const FOLD = {
+    'ı': 'i', 'İ': 'I', 'ş': 's', 'Ş': 'S', 'ğ': 'g', 'Ğ': 'G', 'ç': 'c', 'Ç': 'C', 'ö': 'o', 'Ö': 'O', 'ü': 'u', 'Ü': 'U',
+    '’': "'", '‘': "'", '“': '"', '”': '"', '–': '-', '—': '-', '…': '...', '·': '.', '°': ' ', 'µ': 'u',
+};
 function clean(v, max) {
-    return String(v === undefined || v === null ? '' : v)
+    let s = String(v === undefined || v === null ? '' : v)
         .replace(/[\r\n\t]+/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, max || 160);
+        .replace(/[\u2018\u2019\u201a\u201b\u2032\u00b4`\u201c\u201d\u201e\u00ab\u00bb\u2013\u2014\u2026]/g, (c) => FOLD[c] || c);
+    try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) { /* no ICU: the map above still covers Turkish */ }
+    s = s.replace(/[ıİşŞğĞçÇöÖüÜ]/g, (c) => FOLD[c] || c);
+    return s.replace(/\s+/g, ' ').trim().slice(0, max || 160);
 }
 
 /** The cache key: title and artist are enough; case and spacing should not matter. */

@@ -87,6 +87,28 @@
     },
     "10": {
      "type": "checkBox",
+     "name": "SET_LYRICS",
+     "properties": {
+      "Visible": {
+       "value": 1,
+       "type": "UInt"
+      },
+      "Focusable": {
+       "value": 2,
+       "type": "UInt"
+      }
+     },
+     "rows": [
+      {
+       "Text": {
+        "value": "SID_ROITEAM_CLUSTER_MEDIA_SET_LYRICS",
+        "type": "StringId"
+       }
+      }
+     ]
+    },
+    "11": {
+     "type": "checkBox",
      "name": "SET_COVERART",
      "properties": {
       "Visible": {
@@ -107,7 +129,7 @@
       }
      ]
     },
-    "11": {
+    "12": {
      "type": "checkBox",
      "name": "SET_SPEEDCAMERAS",
      "properties": {
@@ -129,7 +151,7 @@
       }
      ]
     },
-    "12": {
+    "13": {
      "type": "button",
      "name": "REPO_CREDITS",
      "properties": {
@@ -155,7 +177,7 @@
       }
      ]
     },
-    "13": {
+    "14": {
      "type": "title",
      "name": "SETTINGS_TITLE",
      "rows": [

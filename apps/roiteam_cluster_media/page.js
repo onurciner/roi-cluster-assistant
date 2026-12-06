@@ -89,7 +89,7 @@ class Page {
         cv.text('INSTRUMENT CLUSTER', lx, y + 54, 14, C.label, { font: 'bold', spacing: 2.6, literal: true });
         cv.text('Cluster Media', lx, y + 112, 50, C.text, { font: 'bold', literal: true });
         cv.fillRect(lx, y + 132, 78, 2, on ? C.accent : A(C.accent, 0.45));
-        cv.text('Album art, now playing and speed-camera alerts', lx, y + 172, 20, C.dim, { literal: true });
+        cv.text('Album art, synced lyrics and speed-camera alerts', lx, y + 172, 20, C.dim, { literal: true });
         cv.text('on the right side of the cluster.', lx, y + 200, 20, C.dim, { literal: true });
 
         this.switchCard(cv, lx, y + 232, lw, on);
@@ -127,12 +127,14 @@ class Page {
     /** The right-hand panel: the media switches from Settings, applied at once. */
     settingsPanel(cv, x, y, w, h) {
         label(cv, x, y - 12, 'SETTINGS');
-        const rh = 112, gap = 12;
-        this.settingRow(cv, x, y + 10, w, rh, 'coverArt', 'Album art',
-            this.get('coverArt') ? 'Covers shown · car cover first' : 'Covers hidden');
-        this.settingRow(cv, x, y + 10 + rh + gap, w, rh, 'speedCameras', 'Speed camera warnings',
-            this.get('speedCameras') ? 'Active · fixed cameras within 1 km' : 'Off · no camera alerts');
-        const fy = y + 10 + 2 * rh + gap + 24;
+        const rh = 88, gap = 8;
+        const rows = [
+            ['lyrics', 'Lyrics', this.get('lyrics') ? 'Synced lyrics · blurred cover' : 'Off · cover, title and artist'],
+            ['coverArt', 'Album art', this.get('coverArt') ? 'Covers shown · car cover first' : 'Covers hidden'],
+            ['speedCameras', 'Speed camera warnings', this.get('speedCameras') ? 'Active · fixed cameras within 1 km' : 'Off · no camera alerts'],
+        ];
+        rows.forEach((r, i) => this.settingRow(cv, x, y + 10 + i * (rh + gap), w, rh, r[0], r[1], r[2]));
+        const fy = y + 10 + rows.length * rh + (rows.length - 1) * gap + 24;
         if (fy < y + h - 12) {
             cv.circle(x + 5, fy - 5, 4, C.accent);
             cv.text('Changes apply immediately.', x + 18, fy, 15, C.dim, { font: 'label', literal: true });
@@ -168,6 +170,10 @@ class Page {
         if (key === 'coverArt') {
             cv.roundRect(x + 9, y + 9, 24, 24, 6, c);
             cv.quad([[x + 17, y + 14], [x + 17, y + 28], [x + 28, y + 21], [x + 28, y + 21]], C.bg);
+        } else if (key === 'lyrics') {
+            cv.line(x + 11, y + 14, x + 31, y + 14, 2.2, c);
+            cv.line(x + 11, y + 21, x + 27, y + 21, 2.2, c);
+            cv.line(x + 11, y + 28, x + 31, y + 28, 2.2, c);
         } else {
             cv.roundRect(x + 8, y + 15, 26, 18, 4, c);
             cv.roundRect(x + 14, y + 11, 8, 5, 2, c);

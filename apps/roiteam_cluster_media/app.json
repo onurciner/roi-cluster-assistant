@@ -1,7 +1,7 @@
 {
   "id": "roiteam_cluster_media",
   "title": "Roiteam Cluster Media",
-  "description": "Roiteam Cluster Media adds a now-playing panel to the right-hand media area of BMW's iDrive 7 instrument cluster: album art, title, artist, progress and times, plus a speed-camera warning over the speed gauge. One switch on the centre screen turns the overlay on or off; off shows BMW's own cluster, unchanged.",
+  "description": "Roiteam Cluster Media adds a now-playing panel to the right-hand media area of BMW's iDrive 7 instrument cluster: album art, title, artist, progress and times, an optional synced-lyrics view with the cover blurred behind the artist, title and lyric lines, plus a speed-camera warning over the speed gauge. One switch on the centre screen turns the overlay on or off; off shows BMW's own cluster, unchanged.",
   "version": "0.1.0",
   "vendor": "custom",
   "loggingId": "OAM1",
@@ -160,6 +160,12 @@
       "type": "bool",
       "default": false,
       "reset": 1
+    },
+    {
+      "key": "lyrics",
+      "label": "Lyrics (online)",
+      "type": "bool",
+      "default": false
     },
     {
       "key": "coverArt",

@@ -2415,6 +2415,9 @@ varying vec2 v_uv;
 uniform vec2 u_size;
 uniform sampler2D u_cover;
 uniform float u_has;
+uniform float u_full;
+uniform float u_radius;
+uniform float u_dim;
 uniform vec4 u_hole;
 uniform float u_holeR;
 uniform vec4 u_hole2;
@@ -2453,6 +2456,12 @@ void main() {
     } else {
         col = mix(vec3(0.008, 0.010, 0.016), vec3(0.030, 0.036, 0.052), uv.y);
         alpha = smoothstep(0.0, 0.56, uv.x) * 0.50;
+    }
+    if (u_dim > 0.0) col *= (1.0 - clamp(u_dim, 0.0, 0.9));
+    if (u_full > 0.5) alpha = 1.0;
+    if (u_radius > 0.0) {
+        float d = hRR(p, vec4(0.0, 0.0, u_size.x, u_size.y), u_radius);
+        alpha *= clamp(0.5 - d, 0.0, 1.0);
     }
     if (u_hole.z > 0.0) {
         float hd = hRR(p, u_hole, u_holeR);

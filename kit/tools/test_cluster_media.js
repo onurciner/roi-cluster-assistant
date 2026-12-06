@@ -118,8 +118,14 @@ const setSetting = (port, key, value) => new Promise((resolve, reject) => {
         assert.ok(sc.pixels > 0, 'the image layers have pixels');
         console.log('ok    the stand-in cluster-render shows all ' + want + ' layers on "' + spec.config.target + '" (' + (sc.pixels / 1048576).toFixed(1) + ' MiB of pixels)');
 
-        // the switch: off releases every layer (BMW's own cluster), on builds them again
+        // lyrics off by default; turning it on rebuilds the panel with the blurred cover and lyric lines
         let from = lines().length;
+        await setSetting(port, 'lyrics', true);
+        await until('the lyrics layout', () => lines().slice(from).find((l) => /layout "Cluster Media": 16 widgets/.test(l)));
+        console.log('ok    the Lyrics switch rebuilds the panel with the lyric layout');
+
+        // the switch: off releases every layer (BMW's own cluster), on builds them again
+        from = lines().length;
         await setSetting(port, 'hudLayout', false);
         await until('the off switch', () => lines().slice(from).find((l) => /off: nothing drawn, BMW's own cluster shows/.test(l)));
         from = lines().length;
