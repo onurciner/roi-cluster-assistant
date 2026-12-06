@@ -135,7 +135,7 @@ node bench/server.js                                              # cluster benc
 - Full development notes: [docs/cluster-media.md](docs/cluster-media.md)
 - Bench and signal controls: [bench/README.md](bench/README.md)
 
-The project is currently **0.69.0**.
+The project is currently **0.1.0**.
 
 ## Credits and licences
 
