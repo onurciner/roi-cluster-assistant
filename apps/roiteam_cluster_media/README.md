@@ -16,6 +16,8 @@ speed, map, gauges, telltales and bottom strip stay visible around it. Open **Ro
 apps menu on the centre screen and use the switch: **On** draws the overlay, **Off** returns BMW's own
 cluster.
 
+<p align="center"><img src="../../docs/images/cluster-media-example.png" width="900" alt="Roiteam Cluster Media panel inside the right-hand tachometer on the car"><br><sub>On the car: the panel sits inside the right-hand tachometer.</sub></p>
+
 ## What it shows
 
 - **Album art.** The car's own `COVER_FILE` first (CarPlay's JPEG or Android Auto's PNG, no internet

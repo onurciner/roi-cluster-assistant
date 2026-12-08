@@ -35,6 +35,8 @@ album-art and speed-camera switches.
 
 <p align="center"><img src="docs/images/cluster-media.png" width="900" alt="Roiteam Cluster Media overlay over BMW's instrument cluster"></p>
 
+<p align="center"><img src="docs/images/cluster-media-example.png" width="900" alt="Roiteam Cluster Media panel inside the right-hand tachometer on the car"><br><sub>On the car: the media panel sits inside the right-hand tachometer, leaving the gauges around it visible.</sub></p>
+
 <p align="center"><img src="docs/images/cluster-media-lyrics.png" width="900" alt="Roiteam Cluster Media lyrics view with a blurred cover background"><br><sub>Lyrics on: the cover blurs behind the artist, title, synced lines and progress.</sub></p>
 
 
