@@ -2,7 +2,7 @@
   "id": "roiteam_cluster_media",
   "title": "Roiteam Cluster Media",
   "description": "Roiteam Cluster Media adds a now-playing panel to the right-hand tachometer inner area of BMW's iDrive 7 instrument cluster: album art, title, artist, progress and times, an optional synced-lyrics view with the cover blurred behind the artist, title and lyric lines, plus a speed-camera warning over the speed gauge. One switch on the centre screen turns the overlay on or off; off shows BMW's own cluster, unchanged.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "vendor": "custom",
   "loggingId": "OAM1",
   "iconGlyph": "RCM",
