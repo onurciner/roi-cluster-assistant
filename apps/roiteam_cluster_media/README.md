@@ -25,11 +25,12 @@ cluster.
   the car.
 - **Now playing.** Title, artist, a thin progress bar and the elapsed / remaining time from the head
   unit's media state.
-- **Synced lyrics.** Off by default. Turn on **Lyrics** and the cover blurs behind the panel, with the
-  artist, title, current and next lyric lines from LRCLIB, and the progress bar at the bottom. Needs
-  internet; the last lyrics are cached.
-- **Speed-camera warning.** A fixed camera from OpenStreetMap within 1 km ahead shows a red card over
-  the left speed gauge, then disappears after it is passed. Needs a GPS fix and internet for fresh
+- **Synced lyrics.** Off by default. Turn on **Lyrics** and, while LRCLIB has synced lines for the song,
+  they fill the panel inside the right tachometer: the cover, blurred, glows across it around the 3, with
+  the artist and title on top, the line just sung, the current one (larger, on up to two lines) and the
+  next two, and the progress and times at the bottom. Needs internet; the last lyrics are cached.
+- **Speed-camera warning.** A fixed camera from OpenStreetMap within 1 km ahead shows a red card at the
+  bottom of the map, just above BMW's street name, then disappears after it is passed. Needs a GPS fix and internet for fresh
   camera data; the last answer is cached.
 - **Nothing else.** There is no full-screen background. BMW's own cluster is the backdrop, and only
   only the tachometer's inner area is covered.
@@ -50,7 +51,7 @@ The first install starts **Off**, with BMW's own cluster. The main switch and th
   <br><sub>The centre-screen page: on draws the overlay, off returns BMW's own cluster.</sub>
 </p>
 
-<p align="center"><img src="../../docs/images/cluster-media-lyrics.png" width="900" alt="Roiteam Cluster Media lyrics view"><br><sub>Lyrics on: a blurred cover behind artist, title, synced lines and progress.</sub></p>
+<p align="center"><img src="../../docs/images/cluster-media-lyrics.png" width="900" alt="Roiteam Cluster Media lyrics view"><br><sub>Lyrics on: everything inside the right tachometer, over its blurred cover.</sub></p>
 
 
 ## Requirements

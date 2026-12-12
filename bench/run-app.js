@@ -117,6 +117,12 @@ setInterval(() => {
         hu.feed(MS, 'trackProgress', { sink: 'FRONT', menuEntry: 1, trackId: 7, elapsed: Math.round(num('mediaElapsed', 0) * 1000),
             total: Math.round(num('mediaTotal', 0) * 1000), hasProgress: true, isSeekable: true });
     }
+    // the car's position (the navigation's Positioning.currentLocation, location.js's first source), only when the POST
+    // carries `lat` and `lon` (decimal degrees; `heading` 0..360, optional): for the speed-camera warning
+    if (typeof manual.lat === 'number' && typeof manual.lon === 'number') {
+        hu.feed('de.bmw.infotainment.navigation.positioning.Positioning', 'currentLocation',
+            { coordinatesValid: true, latitude: manual.lat, longitude: manual.lon, heading: typeof manual.heading === 'number' ? manual.heading : undefined });
+    }
     // tyres (TPMS, the fields the car answers a read with): pressure in 0.1 bar, temperature raw - 40 C; the rear pair a notch higher
     const tp = Math.round(num('tyreP', 2.3) * 10), tt = Math.round(num('tyreT', 24) + 40);
     hu.feed('de.bmw.infotainment.vehicle.TPMS', 'statusTyrePressure', { actualValuePressureTyreFLH: tp, actualValuePressureTyreFRH: tp, actualValuePressureTyreRLH: tp + 2, actualValuePressureTyreRRH: tp + 2 });

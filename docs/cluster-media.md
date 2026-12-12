@@ -88,19 +88,29 @@ The widgets, off (`lyrics` false, the default):
 - `head`, `title`, `artist`, `no_media`, `no_media_sub`, `elapsed`, `left` (text): now playing.
 - `progress` (meter): the track progress bar.
 
-On (`lyrics` true):
+On (`lyrics` true, and only while the song's synced lines are loaded; searching, no lyrics or an error
+keep the card as it is off): the card (`panel`, `cover`, `head`, `title`, `artist`, `progress`, `elapsed`,
+`left`, all `"toggle": "!lyrics"`) makes way, and everything moves into the grey panel inside BMW's right
+tachometer, around the 3:
 
-- `panel_lyrics_bg` (coverbg, `full`, `radius`, `dim`): the album cover blurred across the panel.
-- `panel_lyrics_glass` (box, `fill: panelGlass`): a dark glass over the blur, so the text stays readable.
-- `artist_lyrics`, `title_lyrics` (text): artist and song name over the glass.
-- `lyric_now`, `lyric_next` .. `lyric_next4` (text, `font: lyric`): the synced lines around the current
-  time, from LRCLIB; `{{lyricNow}}` also carries the searching / no-lyrics / instrumental states.
-- `progress` and the times stay at the bottom. The sharp `cover`, off-state `title`/`artist` and the
-  opaque `panel` are hidden by their `"toggle": "!lyrics"`.
+- `lyric_glow` (coverbg with `chevron`): the blurred cover, in richer colours, between two ">" edges: on
+  the left one parallel to BMW's chevron (from where the card stood), on the right the red rev band;
+  feathered, fading out at the top and bottom.
+- `artist_lyrics` (`accent2`), `title_lyrics` (`r_label`) on top.
+- `lyric_prev` (`{{lyricPrev}}`, the line just sung), `lyric_now` (`{{lyricNow}}`, `wrap: 2`, fonts
+  `lyric_now` 27 px, then `lyric_now2` 23 px, then `lyric_mid` 20 px), `lyric_next`, `lyric_next2`
+  (`lyric_mid`, fading by colour role `lyricNear` / `lyricFar`). Each line is centred in its own box, and
+  each box spans the panel's width at its height. `"shadow"` puts a soft dark halo under the glyphs.
+- `progress_lyrics`, `elapsed_lyrics`, `left_lyrics` at the bottom, above the needle.
+
+All on the app's one connection (5 layers). The geometry was traced from car photos (Dec 6 2026): the
+panel's edges, the rev numbers 4 / 3 / 2, the "1/min x1000" label and the rev needle at idle are kept clear.
 
 Everywhere:
 
-- `radar_warning` (radar): the speed-camera card over the left speed gauge.
+- `radar_warning` (radar): the speed-camera card at the bottom of the map, centred just above BMW's street
+  name (x 806, y 564, 300x100; the street name sits at about y 673..716), RADAR and the limit in
+  `r_label`, the distance in `radar_big` (42 px).
 
 Widget types, colour roles and tokens are documented in the header of `shared/hud.js`;
 `shared/layouts.js` checks the layout and refuses a bad one with the reason.

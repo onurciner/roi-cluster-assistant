@@ -485,16 +485,21 @@
     settingVals = m.values || {}; dirty = true;
     const box = document.getElementById('settings');
     box.innerHTML = '';
-    m.schema.forEach((s) => {
+    // hidden settings are not offered on the car's settings screen either (hu-stub filters them the same way)
+    m.schema.filter((s) => !s.hidden).forEach((s) => {
       const row = document.createElement('div'); row.className = 'srow';
       const lab = document.createElement('span'); lab.textContent = s.label; row.appendChild(lab);
       let ctl;
       if (s.type === 'bool') {
         ctl = document.createElement('input'); ctl.type = 'checkbox'; ctl.checked = !!m.values[s.key];
         ctl.onchange = () => setSetting(s.key, ctl.checked);
+      } else if (s.type === 'number' && !Array.isArray(s.steps)) {
+        // a number with no steps to pick from: a plain number box
+        ctl = document.createElement('input'); ctl.type = 'number'; ctl.value = m.values[s.key] !== undefined ? m.values[s.key] : (s.default !== undefined ? s.default : '');
+        ctl.onchange = () => { const v = Number(ctl.value); if (isFinite(v)) setSetting(s.key, v); };
       } else {
         ctl = document.createElement('select');
-        const opts = s.type === 'choice' ? s.options : s.steps.map((v) => [v, v + (s.unit ? ' ' + s.unit : '')]);
+        const opts = s.type === 'choice' ? (s.options || []) : (s.steps || []).map((v) => [v, v + (s.unit ? ' ' + s.unit : '')]);
         opts.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; if (v === m.values[s.key]) o.selected = true; ctl.appendChild(o); });
         ctl.onchange = () => setSetting(s.key, s.type === 'number' ? Number(ctl.value) : ctl.value);
       }

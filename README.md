@@ -27,17 +27,17 @@ album-art and speed-camera switches.
 - **Album art** in the tachometer's inner area, from the car's own `COVER_FILE` first (CarPlay /
   Android Auto, no internet needed) and then from Deezer, iTunes and MusicBrainz / Cover Art Archive.
 - **Now playing:** title, artist, elapsed and remaining time, and a thin progress bar.
-- **Synced lyrics (optional):** turn on **Lyrics** in the switches list to blur the cover across the panel and show the artist, title, current and next lyric lines from LRCLIB, with the progress bar at the bottom. Off by default; it needs internet.
-- **A speed-camera warning** over the left speed gauge when a fixed camera is within 1 km ahead.
+- **Synced lyrics (optional):** turn on **Lyrics** in the switches list and, while a song has synced lines on LRCLIB, they fill the panel inside the right tachometer: the cover, blurred, glows across it around the 3, with the artist and title on top, the line just sung, the current one (larger, on up to two lines) and the next two, and the progress and times at the bottom. The rectangular card makes way while they show. Off by default; it needs internet.
+- **A speed-camera warning** at the bottom of the map, just above BMW's street name, when a fixed camera is within 1 km ahead.
   Needs a GPS fix; camera data is cached.
 - **Nothing else.** BMW's speed, map, gauges, telltales and bottom strip stay visible; the overlay
-  covers only the media area on the right.
+  covers only the media area on the right (with lyrics on, the panel inside the right tachometer).
 
 <p align="center"><img src="docs/images/cluster-media.png" width="900" alt="Roiteam Cluster Media overlay over BMW's instrument cluster"></p>
 
 <p align="center"><img src="docs/images/cluster-media-example.png" width="900" alt="Roiteam Cluster Media panel inside the right-hand tachometer on the car"><br><sub>On the car: the media panel sits inside the right-hand tachometer, leaving the gauges around it visible.</sub></p>
 
-<p align="center"><img src="docs/images/cluster-media-lyrics.png" width="900" alt="Roiteam Cluster Media lyrics view with a blurred cover background"><br><sub>Lyrics on: the cover blurs behind the artist, title, synced lines and progress.</sub></p>
+<p align="center"><img src="docs/images/cluster-media-lyrics.png" width="900" alt="Roiteam Cluster Media lyrics view with a blurred cover background"><br><sub>Lyrics on: artist, title, synced lines and progress inside the right tachometer, over its blurred cover.</sub></p>
 
 
 <p align="center"><img src="docs/images/page-cluster-media.png" width="900" alt="Roiteam Cluster Media centre-screen page with the main switch and media settings"><br><sub>The centre-screen page: the main switch plus Lyrics, album art and speed-camera warnings.</sub></p>
@@ -139,7 +139,7 @@ node bench/server.js                                              # cluster benc
 - Full development notes: [docs/cluster-media.md](docs/cluster-media.md)
 - Bench and signal controls: [bench/README.md](bench/README.md)
 
-The project is currently **0.2.1**.
+The project is currently **0.3.1**.
 
 ## Credits and licences
 

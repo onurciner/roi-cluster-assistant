@@ -35,6 +35,13 @@ CLUSTER_FONTS = [
     ('v_time', 'Michroma-Regular.ttf', 16, DIGITS + ':-', 1),
     # Cluster Media lyrics: every printable ASCII, so commas, apostrophes and question marks draw too.
     ('lyric', 'BarlowSemiCondensed-Medium.ttf', 15, ''.join(chr(i) for i in range(32, 127))),
+    # the lyrics inside the right tachometer's panel: the current line (lyric_now, then lyric_now2 and lyric_mid when
+    # it needs more than two lines) and the lines around it (lyric_mid)
+    ('lyric_now', 'BarlowSemiCondensed-SemiBold.ttf', 27, ''.join(chr(i) for i in range(32, 127))),
+    ('lyric_now2', 'BarlowSemiCondensed-SemiBold.ttf', 23, ''.join(chr(i) for i in range(32, 127))),
+    # the speed-camera card's distance ("450 m", "1.2 km"), big enough to read at a glance
+    ('radar_big', 'BarlowSemiCondensed-SemiBold.ttf', 42, DIGITS + ' .km'),
+    ('lyric_mid', 'BarlowSemiCondensed-Medium.ttf', 20, ''.join(chr(i) for i in range(32, 127))),
 ]
 FONTS = {'roiteam_cluster_media': CLUSTER_FONTS}
 PAD = 2

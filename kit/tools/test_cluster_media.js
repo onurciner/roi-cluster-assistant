@@ -20,7 +20,9 @@ const APP = 'roiteam_cluster_media';
 const TIMEOUT_MS = 90000;
 const spec = JSON.parse(fs.readFileSync(path.join(root, 'apps', APP, 'app.json'), 'utf8'));
 const layoutSetting = spec.settings.find((s) => s.key === 'hudLayout');
-const theme = JSON.parse(fs.readFileSync(path.join(root, 'apps', APP, 'hud', 'layouts', 'media.json'), 'utf8')).name;
+const layoutFile = JSON.parse(fs.readFileSync(path.join(root, 'apps', APP, 'hud', 'layouts', 'media.json'), 'utf8'));
+const theme = layoutFile.name;
+const layoutWidgets = layoutFile.widgets;
 
 const freePort = () => new Promise((resolve, reject) => {
     const s = net.createServer();
@@ -121,8 +123,14 @@ const setSetting = (port, key, value) => new Promise((resolve, reject) => {
         // lyrics off by default; turning it on rebuilds the panel with the blurred cover and lyric lines
         let from = lines().length;
         await setSetting(port, 'lyrics', true);
-        await until('the lyrics layout', () => lines().slice(from).find((l) => /layout "Cluster Media": 16 widgets/.test(l)));
-        console.log('ok    the Lyrics switch rebuilds the panel with the lyric layout');
+        // every widget but the ones hidden while lyrics show ("!lyrics"): artist, title, lyric lines and progress inside the right tachometer
+        const lyricWidgets = layoutWidgets.filter((w) => w.toggle !== '!lyrics').length;
+        const lyricRe = new RegExp('layout "Cluster Media": ' + lyricWidgets + ' widgets, (\\d+) layers \\([^)]*\\)(?: on \\d+ connections \\(([\\d + ]+)\\))?');
+        const lyricBuilt = await until('the lyrics layout', () => lines().slice(from).map((l) => lyricRe.exec(l)).find(Boolean));
+        // the lyric column has its own connection ("conn": 1): every connection stays within cluster-render's 8 layers
+        const perConn = (lyricBuilt[2] || lyricBuilt[1]).split('+').map(Number);
+        assert.ok(perConn.every((n) => n <= 8), 'the lyrics layout fits cluster-render\'s 8 layers per connection: ' + perConn.join(' + '));
+        console.log('ok    the Lyrics switch rebuilds the panel with the lyric layout (' + lyricWidgets + ' widgets, ' + perConn.join(' + ') + ' layers)');
 
         // the switch: off releases every layer (BMW's own cluster), on builds them again
         from = lines().length;

@@ -17,7 +17,7 @@ const path = require('path');
 const Net = require('./net');
 
 const API_HOST = 'lrclib.net';
-const USER_AGENT = 'RoiteamClusterMedia/0.2.1 (https://github.com/onurciner/roi-cluster-assistant)';
+const USER_AGENT = 'RoiteamClusterMedia/0.3.1 (https://github.com/onurciner/roi-cluster-assistant)';
 const TIMEOUT_MS = 12000;
 const CACHE_MAX = 40;
 const FOUND_TTL = 30 * 24 * 60 * 60 * 1000;    // a found song's lyrics change rarely
@@ -173,29 +173,26 @@ class Lyrics {
         this._fetchIfNeeded();
     }
 
-    /** The lines to show at `seconds` (the track's elapsed time). */
+    /** The lines to show at `seconds` (the track's elapsed time): the line just sung (prev), the current one (now)
+     *  and the four after it. */
     display(seconds) {
-        if (!this.title) return { now: '', next: '', next2: '', next3: '', next4: '', state: 'idle' };
-        if (this.state === 'loading') return { now: 'SEARCHING LYRICS', next: '', next2: '', next3: '', next4: '', state: 'loading' };
-        if (this.state === 'none') return { now: 'NO SYNCED LYRICS', next: '', next2: '', next3: '', next4: '', state: 'none' };
-        if (this.state === 'instrumental') return { now: 'INSTRUMENTAL', next: '', next2: '', next3: '', next4: '', state: 'instrumental' };
-        if (this.state === 'error') return { now: 'LYRICS UNAVAILABLE', next: '', next2: '', next3: '', next4: '', state: 'error' };
-        if (this.state !== 'ready' || !this.lines.length) return { now: '', next: '', next2: '', next3: '', next4: '', state: this.state };
+        const out = (now, state) => ({ prev: '', now: now, next: '', next2: '', next3: '', next4: '', state: state });
+        if (!this.title) return out('', 'idle');
+        if (this.state === 'loading') return out('SEARCHING LYRICS', 'loading');
+        if (this.state === 'none') return out('NO SYNCED LYRICS', 'none');
+        if (this.state === 'instrumental') return out('INSTRUMENTAL', 'instrumental');
+        if (this.state === 'error') return out('LYRICS UNAVAILABLE', 'error');
+        if (this.state !== 'ready' || !this.lines.length) return out('', this.state);
         const at = isNum(seconds) ? Math.max(0, seconds) : 0;
         let lo = 0, hi = this.lines.length - 1, i = -1;
         while (lo <= hi) {
             const mid = (lo + hi) >> 1;
             if (this.lines[mid].t <= at + 0.25) { i = mid; lo = mid + 1; } else hi = mid - 1;
         }
-        if (i < 0) return { now: '', next: this.lines[0].text, next2: this.lines[1] ? this.lines[1].text : '', next3: this.lines[2] ? this.lines[2].text : '', next4: this.lines[3] ? this.lines[3].text : '', state: 'ready' };
-        return {
-            now: this.lines[i].text,
-            next: this.lines[i + 1] ? this.lines[i + 1].text : '',
-            next2: this.lines[i + 2] ? this.lines[i + 2].text : '',
-            next3: this.lines[i + 3] ? this.lines[i + 3].text : '',
-            next4: this.lines[i + 4] ? this.lines[i + 4].text : '',
-            state: 'ready',
-        };
+        const line = (k) => (k >= 0 && this.lines[k] ? this.lines[k].text : '');
+        // before the first line: nothing sung yet, the first lines wait below
+        if (i < 0) return { prev: '', now: '', next: line(0), next2: line(1), next3: line(2), next4: line(3), state: 'ready' };
+        return { prev: line(i - 1), now: line(i), next: line(i + 1), next2: line(i + 2), next3: line(i + 3), next4: line(i + 4), state: 'ready' };
     }
 
     clear() {

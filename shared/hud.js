@@ -138,7 +138,10 @@
  *   coverbg   effect layer (shaders.js coverbg): the album cover (car first, then online) blurred and stretched,
  *             fading into black; samples the 128x128 RGBA cover asset (u_cover, u_has) and cuts the map and gear holes.
  *             "full": true covers its whole widget at one alpha (for the Cluster Media lyrics panel), "radius" rounds
- *             its corners and "dim" (0..0.9) darkens the cover under text.
+ *             its corners and "dim" (0..0.9) darkens the cover under text. "chevron": { left, right: [x at the top, at
+ *             the bend, at the bottom], bendY, feather (24), fade (40), alpha (0.8) } (target px) instead fills only the
+ *             space between those two "<" edges, feathered, fading at the top and bottom: the wash behind the lyrics
+ *             in a grey panel of BMW's gauges (Cluster Media: the right tachometer's).
  *   coverart  effect layer (shaders.js coverart): the sharp 128x128 online cover, from the same asset; a quiet vinyl
  *             placeholder while there is no answer.
  *   weathersky effect layer (shaders.js weathersky): the Horizon theme's whole backdrop or Dusk's left panel, the sky
@@ -233,6 +236,10 @@
  * Text "showWhen": "media" / "!media" (something with a title is playing, HmiMediaState, or not) and "mapUp" / "!mapUp"
  *   (the theme's map window is open): empty otherwise, without a rebuild. Text "ellipsis": true: a text wider than
  *   the box is cut to fit, ending in "...".
+ * Text "wrap": n (2..4): the text is word-wrapped onto up to n lines "lineH" px apart (the font's cell height), the block
+ *   centred in the widget's height; with "fit" the next font is tried when n lines are not enough, and the last line
+ *   of the last font is cut with "..." (Cluster Media's current lyric line). Text "shadow": 0..1, a soft dark halo
+ *   under the glyphs, so the text stays readable over BMW's own gauge art (its needle glow).
  * Switch-off guard (vehicle_state.js): no new layer while BMW's vehicle state is off / switching on / off, the layers
  *   dropped at 12 or 5 and under, built again when the car is on.
  * HUD holiday colours (shared/hud_holiday.js, the "holiday" setting on the HUD target): the theme's accents in the holiday's
@@ -258,7 +265,8 @@
  * Text tokens: {{speed}} {{u:speed}} {{oil}} {{coolant}} {{boost}} {{u:boost}} {{rpm}}
  * {{gear}} (P / R / N, D3 / S3 / M3 by the shifter programme, or just 3 when the selector position is unknown), {{gearnum}} (3, or P / R / N)
  * {{spd:<i>}} (speed scale label i of SPEED_SCALE: 0..200 mph, 0..320 km/h) {{range}} {{u:distLc}} (mi, km) {{u:dist}} (MI, KM) {{ambient}} (outside, signed: +75) {{u:speedLc}} (mph, km/h) {{speed2}} {{u:speed2Lc}} {{u:speed2}} (the speed in the other unit) {{mediaTitle}} {{mediaArtist}} {{mediaElapsed}} {{mediaLeft}} (now playing, HmiMediaState; empty without)
- * {{lyricNow}} {{lyricNext}} {{lyricNext2}} {{lyricNext3}} {{lyricNext4}} (the synced lyric lines at the track time; lyrics.js/LRCLIB, the "lyrics"
+ * {{lyricPrev}} {{lyricNow}} {{lyricNext}} {{lyricNext2}} {{lyricNext3}} {{lyricNext4}} (the synced lyric lines at the track time: the one just
+ *   sung, the current one and the four after it; lyrics.js/LRCLIB, the "lyrics"
  *   setting; SEARCHING LYRICS / NO SYNCED LYRICS / INSTRUMENTAL / LYRICS UNAVAILABLE otherwise) {{ampmLc}} (am, pm) {{torque}} {{u:torque}} (lb-ft, Nm) {{torquePct}} {{powerPct}} (% of config.engine's peak) {{boostHi}} {{boostMid}}
  * (gauge labels for 1.4 / 0.7 bar in the display unit) {{stage}} (P R N, D / S / M by the shifter programme) {{gearInD}} (gear number while in D) {{mode}} (COMFORT, SPORT, SPORT PLUS, SPORT INDIVIDUAL, ECO PRO, ...)
  * {{temp:<deg C>}} (that temperature in the display unit, °F rounded to 10, for gauge labels) {{setup:engine|chassis|steering|gearbox}} (what that part is set to in the drive mode now)
@@ -1816,6 +1824,7 @@ class HudApp {
             case 'gsAway': return this.gs ? this.gs.data().away : '';
             case 'gsScore': return this.gs ? this.gs.data().score : '-';
             case 'gsInfo': return this.gs ? this.gs.data().info : '';
+            case 'lyricPrev': return this._lyricDisplay().prev || '';
             case 'lyricNow': return this._lyricDisplay().now;
             case 'lyricNext': return this._lyricDisplay().next;
             case 'lyricNext2': return this._lyricDisplay().next2;
@@ -2074,7 +2083,7 @@ class HudApp {
             (typeof w.text === 'string' && /\{\{weather(Now|HL|Text)\}\}/.test(w.text)));
         this._weatherWant();
         // synced lyrics are only fetched while the shown layout actually draws a lyric line (Paw)
-        this.needsLyrics = shown.some((w) => typeof w.text === 'string' && /\{\{lyric(Now|Next|Next2|Next3|Next4)\}\}/.test(w.text));
+        this.needsLyrics = shown.some((w) => typeof w.text === 'string' && /\{\{lyric(Prev|Now|Next|Next2|Next3|Next4)\}\}/.test(w.text));
         this._lyricsWant();
         // the album cover is only fetched when the layout draws one (Nocturne)
         this.needsCovers = shown.some((w) => w.type === 'coverbg' || w.type === 'coverart');
@@ -2538,6 +2547,10 @@ class HudApp {
             c.uniform(ref, 'u_full', [w.full === true ? 1 : 0]);
             c.uniform(ref, 'u_radius', [isNum(w.radius) && w.radius > 0 ? w.radius : 0]);
             c.uniform(ref, 'u_dim', [isNum(w.dim) ? Math.max(0, Math.min(0.9, w.dim)) : 0]);
+            const ch = this._chevron(w);
+            c.uniform(ref, 'u_chevL', ch.l);
+            c.uniform(ref, 'u_chevR', ch.r);
+            c.uniform(ref, 'u_chevF', ch.f);
             c.uniform(ref, 'u_hole', this._hole(w));
             c.uniform(ref, 'u_holeR', [this._holeRadius(w)]);
             c.uniform(ref, 'u_hole2', this._hole2(w));
@@ -2992,11 +3005,46 @@ class HudApp {
         }
     }
 
+    /**
+     * What the speed-camera warning is working with, for the page's status line: the switch, whether the warning
+     * runs (only while the shown layout has a radar widget), the car's position (location.js state) and the camera
+     * list (cameras.js state: status, count, radius, nearest), and the camera warned about now, if any.
+     */
+    radarInfo() {
+        const loc = this.location ? this.location.state() : null;
+        return {
+            on: this.setting('speedCameras') !== false,
+            running: !!(this.cameras && this.cameras.started),
+            loc: loc,
+            cam: this.cameras ? this.cameras.state(loc) : null,
+            alert: this.radarAlert,
+        };
+    }
+
+    /** One log line about the camera warning when what it works with changes (fix, source, list), else once a minute. */
+    _radarLog(alert) {
+        if (!this.cameras || !this.cameras.started) return;
+        const r = this.radarInfo();
+        r.alert = alert;
+        const l = r.loc || {}, c = r.cam || {};
+        const near = c.nearest && c.nearest[0];
+        const key = [l.valid, l.source, l.fix, c.status, c.count, c.radius, alert ? alert.cam.id : ''].join('|');
+        const now = Date.now();
+        if (key === this._radarLogKey && now - (this._radarLogAt || 0) < 60000) return;
+        this._radarLogKey = key; this._radarLogAt = now;
+        const pos = l.valid ? 'GPS ' + l.fix + ' (' + l.source + ') ' + l.lat.toFixed(3) + ',' + l.lon.toFixed(3) +
+            (isNum(l.heading) ? ' heading ' + Math.round(l.heading) : ' no heading') : 'no position (fix ' + (l.fix || '-') + ')';
+        this.log.info('radar: ' + pos + ' | cameras ' + c.status + ': ' + (c.count || 0) + ' within ' + Math.round((c.radius || 0) / 1000) + ' km' +
+            (c.error ? ' (' + c.error + ')' : '') + (near ? ' | nearest ' + Math.round(near.dist) + ' m' : '') +
+            (r.alert ? ' | WARNING ' + Math.round(r.alert.dist) + ' m' : ''));
+    }
+
     /** The nearest camera ahead (cameras.js alert) changed: repaint the warning card. */
     _radarChanged() {
         if (!this.cameras) return;
         const st = this.location ? this.location.state() : null;
         const alert = this.setting('speedCameras') === false ? null : this.cameras.alert(st);
+        this._radarLog(alert);
         const key = alert ? [alert.cam.id, Math.round(alert.dist / 10), alert.cam.limit, alert.cam.type].join('|') : '';
         if (key === this.radarKey) return;
         this.radarKey = key;
@@ -3095,10 +3143,70 @@ class HudApp {
     /** True while a synced lyric line is on the card (not just a title/artist fallback). */
     _lyricsReady() { return this._lyricDisplay().state === 'ready'; }
 
+    /**
+     * A "wrap" text widget's picture: `s` word-wrapped onto at most w.wrap lines in the first of [w.font, ...w.fit]
+     * that holds it (else the last, its last line cut with "..."), the lines aligned as w.align and the block centred
+     * in the widget's height.
+     */
+    _wrapText(w, s, rgba) {
+        const fonts = [w.font].concat(Array.isArray(w.fit) ? w.fit : []);
+        const max = Math.min(4, Math.max(2, w.wrap | 0));
+        const sp = w.spacing;
+        const fits = (t, f) => textRaster.measure(t, f, sp) <= w.w;
+        const lay = (f) => {
+            const lines = [];
+            let cur = '';
+            String(s).split(/\s+/).filter(Boolean).forEach((word) => {
+                const t = cur ? cur + ' ' + word : word;
+                if (!cur || fits(t, f)) cur = t;
+                else { lines.push(cur); cur = word; }
+            });
+            if (cur) lines.push(cur);
+            return lines;
+        };
+        let font = fonts[0], lines = [];
+        for (let i = 0; i < fonts.length; i++) {
+            font = fonts[i]; lines = lay(font);
+            if (lines.length <= max && lines.every((l) => fits(l, font))) break;
+        }
+        const cut = lines.length > max;
+        lines = lines.slice(0, max).map((l, i) => (!(cut && i === max - 1) && fits(l, font) ? l : cutToFit(l, (t) => fits(t, font))));
+        const m = textRaster.loadFont(font).metrics;
+        // "lineH" is the first font's line pitch; a fallback font keeps the same gap between lines
+        const lineH = m.cellHeight + (w.lineH ? w.lineH - textRaster.loadFont(fonts[0]).metrics.cellHeight : 0);
+        const top = Math.round((w.h - (lines.length - 1) * lineH - m.cellHeight) / 2);
+        const out = Buffer.alloc(w.w * w.h * 4, 0);
+        lines.forEach((l, i) => {
+            const y0 = top + i * lineH;
+            const pic = textRaster.drawText(w.w, m.cellHeight, l, { font, color: rgba, align: w.align, spacing: sp, shadow: w.shadow || 0 });
+            for (let y = 0; y < m.cellHeight; y++) {
+                const dy = y0 + y;
+                if (dy < 0 || dy >= w.h) continue;
+                pic.copy(out, dy * w.w * 4, y * w.w * 4, (y + 1) * w.w * 4);
+            }
+        });
+        return out;
+    }
+
+    /**
+     * A coverbg's "chevron" ({ left: [x top, x bend, x bottom], right: [...], bendY, feather, fade, alpha }, target px)
+     * as the shader's u_chevL / u_chevR / u_chevF in layer px; all zero (off) without one or with a bad one.
+     */
+    _chevron(w) {
+        const off = { l: [0, 0, 0, 0], r: [0, 0, 0, 0], f: [0, 0, 0] };
+        const c = w.chevron;
+        const three = (a) => Array.isArray(a) && a.length === 3 && a.every(isNum);
+        if (!c || !three(c.left) || !three(c.right) || !isNum(c.bendY)) return off;
+        const by = c.bendY - w.y;
+        const edge = (a) => [a[0] - w.x, a[1] - w.x, a[2] - w.x, by];
+        const alpha = isNum(c.alpha) ? Math.max(0, Math.min(1, c.alpha)) : 0.8;
+        return { l: edge(c.left), r: edge(c.right), f: [isNum(c.feather) && c.feather > 0 ? c.feather : 24, isNum(c.fade) && c.fade > 0 ? c.fade : 40, alpha] };
+    }
+
     /** The lyric lines on the Paw/Horizon media card at the track's current second. */
     _lyricDisplay() {
         if (!this.lyrics || !this._mediaOn() || this.setting('lyrics') !== true || this.needsLyrics !== true) {
-            return { now: '', next: '', next2: '', next3: '', next4: '' };
+            return { prev: '', now: '', next: '', next2: '', next3: '', next4: '' };
         }
         const e = this._mediaElapsed();
         return this.lyrics.display(e === null ? 0 : e);
@@ -3286,12 +3394,12 @@ class HudApp {
             // longer value than its default) or has a character the font lacks (Retro's seven-segment digits have no
             // letters, + or °), on the same baseline
             let font = w.font, offsetY = 0;
-            // "ellipsis": a longer text (a song title) is cut to fit, ending in ...
-            if (w.ellipsis && textRaster.measure(s, font, w.spacing) > w.w) {
-                let t = s;
-                while (t.length > 1 && textRaster.measure(t.replace(/\s+$/, '') + '...', font, w.spacing) > w.w) t = t.slice(0, -1);
-                s = t.replace(/\s+$/, '') + '...';
+            if (w.wrap > 1) {
+                this._blitDiff(x, this._wrapText(w, s, color(this.theme, role)));
+                return;
             }
+            // "ellipsis": a longer text (a song title) is cut to fit, ending in ...
+            if (w.ellipsis && textRaster.measure(s, font, w.spacing) > w.w) s = cutToFit(s, (t) => textRaster.measure(t, font, w.spacing) <= w.w);
             const has = (n) => { const g = textRaster.loadFont(n).metrics.glyphs; return s.split('').every((ch) => ch === ' ' || g[ch]); };
             if (w.fit && (textRaster.measure(s, font, w.spacing) > w.w || !has(font))) {
                 const f = w.fit.find((n) => has(n) && textRaster.measure(s, n, w.spacing) <= w.w) || w.fit[w.fit.length - 1];
@@ -3301,7 +3409,7 @@ class HudApp {
             const buf = textRaster.drawText(w.w, w.h, s, {
                 font, offsetY, color: color(this.theme, role), align: w.align, spacing: w.spacing,
                 color2: w.color2 && role !== 'hot' ? color(this.theme, w.color2) : null,
-                glow: w.glow ? this.theme.glow : 0,
+                glow: w.glow ? this.theme.glow : 0, shadow: w.shadow || 0,
             });
             this._blitDiff(x, buf);
         } else if (w.type === 'badge') {
@@ -3697,6 +3805,14 @@ class HudApp {
     }
 }
 
+/** `s` shortened to end in "..." where `fits` says it fits; no space or comma is left before the dots ("away..."). */
+function cutToFit(s, fits) {
+    const end = (t) => t.replace(/[\s,;:.-]+$/, '') + '...';
+    let t = String(s);
+    while (t.length > 1 && !fits(end(t))) t = t.slice(0, -1);
+    return end(t);
+}
+
 /** "350 m", "1.0 km" for the radar card. */
 function radarDistance(m) {
     return m < 950 ? Math.max(10, Math.round(m / 10) * 10) + ' m' : (m / 1000).toFixed(1) + ' km';
@@ -3731,23 +3847,36 @@ function blendText(card, w, h, text, font, color, x, y) {
     }
 }
 
-/** The speed-camera warning card: red panel, distance and the camera's limit. */
+/**
+ * The speed-camera warning card: red panel, a red bar on the left, the title (RADAR / AVG RADAR) and the camera's limit
+ * on the top row, the distance big below. Laid out from the widget's size and fonts: "titleFont" (v_label) for the title
+ * and the limit, "font" (r_label) for the distance; the card's margins grow with its height.
+ */
 function radarBuffer(w, alert, theme) {
     const buf = Buffer.alloc(w.w * w.h * 4, 0);
+    const k = w.h / 80;                                  // 1 at the original 190x80 card
     paintRound(buf, w.w, w.h, 0, theme.hot);
-    paintRound(buf, w.w, w.h, 2, [24, 5, 7, 238]);
+    paintRound(buf, w.w, w.h, Math.max(2, Math.round(2 * k)), [24, 5, 7, 238]);
     // a red accent bar on the left
-    for (let y = 14; y < w.h - 14; y++) for (let x = 6; x < 11; x++) {
+    const barX = Math.round(6 * k), barW = Math.max(5, Math.round(5 * k)), barY = Math.round(14 * k);
+    for (let y = barY; y < w.h - barY; y++) for (let x = barX; x < barX + barW; x++) {
         const o = (y * w.w + x) * 4;
         buf[o] = theme.hot[0]; buf[o + 1] = theme.hot[1]; buf[o + 2] = theme.hot[2]; buf[o + 3] = 255;
     }
+    const titleFont = w.titleFont || 'v_label', bigFont = w.font || 'r_label';
+    const left = barX + barW + Math.round(5 * k), right = Math.round(14 * k);
+    const titleY = Math.round(8 * k);
+    const titleH = textRaster.loadFont(titleFont).metrics.cellHeight;
+    const bigH = textRaster.loadFont(bigFont).metrics.cellHeight;
+    // the distance sits in the room under the title row, centred in it
+    const bigY = titleY + titleH + Math.max(1, Math.round((w.h - titleY - titleH - bigH - titleY) / 2));
     const title = alert.cam.type === 'average' ? 'AVG RADAR' : 'RADAR';
-    blendText(buf, w.w, w.h, title, 'v_label', theme.hot, 16, 8);
-    blendText(buf, w.w, w.h, radarDistance(alert.dist), 'r_label', theme.fg, 16, 33);
+    blendText(buf, w.w, w.h, title, titleFont, theme.hot, left, titleY);
+    blendText(buf, w.w, w.h, radarDistance(alert.dist), bigFont, theme.fg, left, bigY);
     if (alert.cam.limit) {
         const text = 'LIMIT ' + String(alert.cam.limit).toUpperCase();
-        const tw = textRaster.measure(text, 'v_label');
-        blendText(buf, w.w, w.h, text, 'v_label', theme.hot, Math.max(16, w.w - 14 - tw), 10);
+        const tw = textRaster.measure(text, titleFont);
+        blendText(buf, w.w, w.h, text, titleFont, theme.hot, Math.max(left, w.w - right - tw), titleY + Math.round(2 * k));
     }
     return buf;
 }

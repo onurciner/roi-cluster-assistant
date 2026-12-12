@@ -131,7 +131,7 @@ class Page {
         const rows = [
             ['lyrics', 'Lyrics', this.get('lyrics') ? 'Synced lyrics · blurred cover' : 'Off · cover, title and artist'],
             ['coverArt', 'Album art', this.get('coverArt') ? 'Covers shown · car cover first' : 'Covers hidden'],
-            ['speedCameras', 'Speed camera warnings', this.get('speedCameras') ? 'Active · fixed cameras within 1 km' : 'Off · no camera alerts'],
+            ['speedCameras', 'Speed camera warnings', this.get('speedCameras') ? this.radarLine() : { text: 'Off · no camera alerts' }],
         ];
         rows.forEach((r, i) => this.settingRow(cv, x, y + 10 + i * (rh + gap), w, rh, r[0], r[1], r[2]));
         const fy = y + 10 + rows.length * rh + (rows.length - 1) * gap + 24;
@@ -141,7 +141,30 @@ class Page {
         }
     }
 
+    /**
+     * The camera warning's live state: the car's position, the camera list around it and the nearest camera,
+     * e.g. "GPS 3D · 47 cameras / 50 km · nearest 1.8 km". Amber while something it needs is missing.
+     */
+    radarLine() {
+        const r = this.hud.radarInfo ? this.hud.radarInfo() : null;
+        if (!r || !r.running) return { text: this.isOn() ? 'Starting...' : 'Runs while Cluster Media is on' };
+        const l = r.loc || {}, c = r.cam || {};
+        const km = (m) => (m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(1) + ' km');
+        const gps = l.valid ? 'GPS ' + (l.source === 'gps' ? l.fix : 'nav') : l.lat !== null && l.lat !== undefined ? 'GPS: no fix' : 'No GPS position';
+        let list;
+        if (c.count) list = c.count + ' cameras / ' + Math.round((c.radius || 0) / 1000) + ' km';
+        else if (c.status === 'loading') list = 'loading cameras';
+        else if (c.status === 'offline' || c.error === 'no internet') list = 'no internet for cameras';
+        else if (c.status === 'error') list = 'camera list failed';
+        else list = 'no cameras yet';
+        const near = c.nearest && c.nearest[0];
+        const tail = r.alert ? 'CAMERA ' + km(r.alert.dist) + ' ahead' : near ? 'nearest ' + km(near.dist) : '';
+        const ok = l.valid && c.count > 0;
+        return { text: [gps, list, tail].filter(Boolean).join(' · '), color: r.alert ? C.warn : ok ? C.on : C.warn };
+    }
+
     settingRow(cv, x, y, w, h, key, title, sub) {
+        if (typeof sub === 'string') sub = { text: sub };
         const on = this.get(key);
         cv.card(x, y, w, h, 18, on
             ? [[0, A(C.accent, 0.14)], [1, A(C.accent, 0.02)]]
@@ -149,7 +172,7 @@ class Page {
         cv.strokeRoundRect(x, y, w, h, 18, 1, on ? A(C.accentHi, 0.42) : A(C.accent, 0.12));
         this.rowIcon(cv, key, x + 24, y + (h - 42) / 2, on);
         cv.text(title, x + 84, y + 46, 22, C.text, { font: 'bold', literal: true });
-        cv.text(sub, x + 84, y + 76, 15, on ? C.on : C.dim, { literal: true });
+        cv.text(fit(cv, sub.text, 15, w - 84 - 124, null), x + 84, y + 76, 15, on ? (sub.color || C.on) : C.dim, { literal: true });
         this.toggleSwitch(cv, x + w - 24 - 84, y + (h - 44) / 2, 84, 44, on);
         cv.target(x, y, w, h, () => this.toggleSetting(key), 'set:' + key, 18);
     }

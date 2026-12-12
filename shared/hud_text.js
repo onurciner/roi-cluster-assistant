@@ -9,7 +9,8 @@
  *
  * align: 'left' | 'center' | 'right' within the box; x shifts the start (px). The text's cell top sits at
  * the box top (y = 0). spacing: extra px between characters. glow: 0..1, a soft
- * halo in the same colour under the text (the HUD look); 0 = none.
+ * halo in the same colour under the text (the HUD look); 0 = none. shadow: 0..1, a soft dark halo under the text
+ * instead (readable over busy gauge art); 0 = none.
  * Output is straight (non-premultiplied) RGBA, as cluster-render image layers take it.
  */
 const data = require('./hud_data');
@@ -112,6 +113,12 @@ function tint(m, boxW, boxH, opts) {
         const r = Math.max(2, Math.round(loadFont(opts.font).metrics.size / 24));
         halo = blur(m, boxW, boxH, r, 2);
     }
+    let shade = null;
+    const shadow = opts.shadow || 0;
+    if (shadow > 0) {
+        const r = Math.max(2, Math.round(loadFont(opts.font).metrics.size / 10));
+        shade = blur(m, boxW, boxH, r, 2);
+    }
     const out = Buffer.alloc(boxW * boxH * 4, 0);
     const ca = color[3] / 255;
     const c2 = opts.color2;          // optional: the colour at the bottom of the box (a top-to-bottom gradient)
@@ -119,6 +126,16 @@ function tint(m, boxW, boxH, opts) {
     for (let i = 0; i < m.length; i++) {
         let a = m[i] / 255;
         if (halo) a = a + (1 - a) * (halo[i] / 255) * glow; // glyph over its own halo
+        if (shade) {
+            // the glyph (its colour at its alpha) over a black halo: straight-alpha "over"
+            const ga = a * ca, sa = Math.min(1, (shade[i] / 255) * 2) * shadow;
+            const oa = ga + sa * (1 - ga);
+            if (oa <= 0) continue;
+            const k = ga / oa, o = i * 4;
+            out[o] = Math.round(color[0] * k); out[o + 1] = Math.round(color[1] * k); out[o + 2] = Math.round(color[2] * k);
+            out[o + 3] = Math.round(oa * 255);
+            continue;
+        }
         if (a <= 0) continue;
         if (c2) {
             const y = Math.floor(i / boxW);
