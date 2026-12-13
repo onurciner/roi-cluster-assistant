@@ -27,6 +27,7 @@ mgu.run({
         // "centerVideo": RideTube's video (the onurciner/ridetube-c fork's frame mirror) in the cluster's map window
         // while one plays; otherwise, and with the setting off, BMW's map as always
         const video = new VideoMirror({ log: ctx.log, socketPath: hud.socketPath, app: ctx.spec.id,
+            rounded: ctx.settings.get('videoRounded') !== false,
             want: () => hud.setting('hudLayout') === true && ctx.settings.get('centerVideo') === true });
         hud.videoMirror = video;
         // the BC button on the indicator stalk (de.bmw.body.Light IndicatorSteeringColumn, operationColumnStalks bit 64,
@@ -52,6 +53,7 @@ mgu.run({
         ctx.settings.onChange((key) => {
             if (key === 'centerVideo' || key === 'hudLayout') video.check();
             if (key === 'centerVideo') bcSync();
+            if (key === 'videoRounded') video.setRounded(ctx.settings.get('videoRounded') !== false);
         });
         video.start();
         bcSync();

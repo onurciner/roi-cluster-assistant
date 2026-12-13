@@ -112,6 +112,15 @@ class VideoMirror {
     /** A setting changed: off at once when no longer wanted (the next tick would do it too). */
     check() { if (!this.want()) this._off(); }
 
+    /** The "videoRounded" setting: rounded corners (r8 asset + effect) or square (a plain video layer); from the next frame. */
+    setRounded(on) {
+        on = on !== false;
+        if (on === this.rounded) return;
+        this.rounded = on;
+        this.log.info('video mirror: ' + (on ? 'rounded corners (asset + effect)' : 'square corners (video layer)'));
+        this._hide();
+    }
+
     /** The BC button: hide the video (BMW's map shows) or show it again. RideTube keeps decoding meanwhile. */
     toggleHidden() {
         this.userHidden = !this.userHidden;

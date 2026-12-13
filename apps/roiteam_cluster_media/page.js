@@ -133,6 +133,7 @@ class Page {
             ['coverArt', 'Album art', this.get('coverArt') ? 'Covers shown · car cover first' : 'Covers hidden'],
             ['speedCameras', 'Speed camera warnings', this.get('speedCameras') ? this.radarLine() : { text: 'Off · no camera alerts' }],
             ['centerVideo', this.get('centerVideo') ? 'Centre: Video' : 'Centre: Maps', this.get('centerVideo') ? this.videoLine() : { text: "Maps · BMW's map, as always" }],
+            ['videoRounded', 'Video corners', this.get('videoRounded') ? 'Rounded · drawn as a texture' : "Square · the cluster's video layer"],
         ];
         const rh = Math.min(88, Math.floor((h - 10 - gap * (rows.length - 1)) / rows.length));
         rows.forEach((r, i) => this.settingRow(cv, x, y + 10 + i * (rh + gap), w, rh, r[0], r[1], r[2]));
@@ -206,6 +207,8 @@ class Page {
         if (key === 'coverArt') {
             cv.roundRect(x + 9, y + 9, 24, 24, 6, c);
             cv.quad([[x + 17, y + 14], [x + 17, y + 28], [x + 28, y + 21], [x + 28, y + 21]], C.bg);
+        } else if (key === 'videoRounded') {
+            cv.strokeRoundRect(x + 9, y + 11, 24, 20, 7, 2, c);
         } else if (key === 'centerVideo') {
             cv.strokeRoundRect(x + 7, y + 11, 28, 20, 4, 2, c);
             cv.quad([[x + 18, y + 16], [x + 18, y + 26], [x + 26, y + 21], [x + 26, y + 21]], c);
