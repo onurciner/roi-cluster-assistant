@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "name": "Cluster Media",
   "theme": "media",
-  "_about": "Media overlay: draws inside the right-hand tachometer's inner area, over BMW's own cluster. The rounded panel sits inside the tach ring; the rest of the cluster, including the ring itself, stays BMW's. The cover-art switch shows the car's own cover (CarPlay/Android Auto, then online), title, artist, progress and times. The lyrics switch (off by default): while the song's synced lines are loaded, the card makes way and everything moves into the grey panel inside the tachometer: the blurred cover glowing around the 3 (lyric_glow, shaped by BMW's chevron and the rev band), artist and title on top, the line just sung, the current line (larger, wrapped) and the next two, progress and times at the bottom; each text box spans the panel at its height. A fixed speed camera ahead shows a red warning card at the bottom of the map, just above BMW's street name, then disappears again. No full-screen background, so the rest of the cluster is left alone. Widget reference: shared/hud.js header.",
+  "_about": "Media overlay: draws inside the right-hand tachometer's inner area, over BMW's own cluster. The rounded panel sits inside the tach ring; the rest of the cluster, including the ring itself, stays BMW's. The cover-art switch shows the car's own cover (CarPlay/Android Auto, then online), title, artist, progress and times. The lyrics switch (off by default): while the song's synced lines are loaded, the card makes way and everything moves into the grey panel inside the tachometer: the cover filling BMW's inner tach panel up to its red line, fading in on the left (lyric_glow: sharp with no synced lines, softly blurred behind them), artist and title on top, the line just sung, the current line (larger, wrapped) and the next two, progress and times at the bottom; each text box spans the panel at its height. A fixed speed camera ahead shows a red warning card at the bottom of the map, just above BMW's street name, then disappears again. No full-screen background, so the rest of the cluster is left alone. Widget reference: shared/hud.js header.",
   "widgets": [
     {
       "id": "panel",
@@ -173,27 +173,83 @@
       "type": "coverbg",
       "class": "content",
       "z": 0,
-      "x": 1300,
-      "y": 150,
-      "w": 480,
-      "h": 390,
+      "x": 1260,
+      "y": 125,
+      "w": 520,
+      "h": 410,
       "dim": 0.12,
-      "chevron": {
-        "left": [
-          1340,
-          1410,
-          1340
+      "mask": {
+        "points": [
+          [
+            1268,
+            132
+          ],
+          [
+            1538,
+            132
+          ],
+          [
+            1564,
+            149
+          ],
+          [
+            1635,
+            181
+          ],
+          [
+            1685,
+            224
+          ],
+          [
+            1724,
+            266
+          ],
+          [
+            1753,
+            309
+          ],
+          [
+            1763,
+            351
+          ],
+          [
+            1753,
+            394
+          ],
+          [
+            1732,
+            436
+          ],
+          [
+            1707,
+            479
+          ],
+          [
+            1690,
+            512
+          ],
+          [
+            1668,
+            526
+          ],
+          [
+            1400,
+            526
+          ]
         ],
-        "right": [
-          1686,
-          1772,
-          1706
+        "feather": 3,
+        "fadeFrom": [
+          [
+            1268,
+            132
+          ],
+          [
+            1400,
+            526
+          ]
         ],
-        "bendY": 345,
-        "feather": 36,
-        "featherRight": 16,
-        "fade": 40,
-        "alpha": 0.92
+        "fade": 70,
+        "alpha": 1
       },
       "toggle": "lyrics"
     },

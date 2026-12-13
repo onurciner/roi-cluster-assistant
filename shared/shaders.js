@@ -2413,7 +2413,11 @@ const COVERBG = `// Nocturne's right half: the album cover, blurred and stretche
 // u_chevF.x > 0: a soft wash shaped like a grey panel inside BMW's gauges instead (Cluster Media lyrics, the right tach):
 // between two bent edges, u_chevL / u_chevR = (x at the top, x at the bend, x at the bottom, y of the bend) in layer px,
 // feathered over u_chevF.x px across (u_chevF.w px on the right edge, when > 0) and u_chevF.y px at the top and bottom;
-// u_chevF.z is its strongest alpha. u_blur scales the chevron wash's blur: 1 while lyric lines show, 0 (the sharp
+// u_chevF.z is its strongest alpha.
+// u_polyN >= 3: a polygon wash instead (Cluster Media lyrics: BMW's inner tach panel, up to the red line), its
+// corners in u_poly (two per vec4, layer px), edges feathered over u_mask.x px; u_mask.y > 0 fades it in from
+// the line u_fadeL (x0, y0, x1, y1) over that many px (the panel's soft left side); u_mask.z is its alpha.
+// u_blur scales the chevron wash's blur: 1 while lyric lines show, 0 (the sharp
 // cover, its own colours) while there are none (NO SYNCED LYRICS, SEARCHING, ...).
 precision mediump float;
 varying vec2 v_uv;
@@ -2424,6 +2428,10 @@ uniform vec4 u_chevL;
 uniform vec4 u_chevR;
 uniform vec4 u_chevF;
 uniform float u_blur;
+uniform vec4 u_poly[8];
+uniform float u_polyN;
+uniform vec4 u_mask;
+uniform vec4 u_fadeL;
 uniform float u_full;
 uniform float u_radius;
 uniform float u_dim;
@@ -2438,6 +2446,35 @@ float hRR(vec2 p, vec4 r, float rad) {
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
 }
 
+// one polygon edge a -> b for the signed distance below: d = nearest squared distance so far, s = inside sign
+void polyEdge(vec2 p, vec2 a, vec2 b, inout float d, inout float s) {
+    vec2 e = a - b, w = p - b;
+    vec2 q = w - e * clamp(dot(w, e) / max(dot(e, e), 1e-4), 0.0, 1.0);
+    d = min(d, dot(q, q));
+    bool c1 = p.y >= b.y, c2 = p.y < a.y, c3 = e.x * w.y > e.y * w.x;
+    if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s;
+}
+
+// signed distance to the u_poly polygon, negative inside; worked out in hundreds of px so the squared
+// distances stay well inside mediump's range
+float polyDist(vec2 p0) {
+    const float K = 0.01;
+    vec2 p = p0 * K;
+    float d = 1e4, s = 1.0;
+    vec2 first = u_poly[0].xy * K;
+    vec2 prev = first;
+    for (int k = 0; k < 8; k++) {
+        float i0 = float(k) * 2.0;
+        if (i0 >= u_polyN) break;
+        vec4 v = u_poly[k] * K;
+        if (k > 0) polyEdge(p, prev, v.xy, d, s);
+        prev = v.xy;
+        if (i0 + 1.0 < u_polyN) { polyEdge(p, prev, v.zw, d, s); prev = v.zw; }
+    }
+    polyEdge(p, prev, first, d, s);
+    return s * sqrt(d) / K;
+}
+
 // x of a "<" edge at height y: (top x, bend x, bottom x, bend y)
 float chevX(vec4 e, float y, float h) {
     return y < e.w ? mix(e.x, e.y, y / max(e.w, 1.0)) : mix(e.y, e.z, (y - e.w) / max(h - e.w, 1.0));
@@ -2448,12 +2485,13 @@ void main() {
     vec2 p = uv * u_size;
     vec3 col;
     float alpha;
+    bool wash = u_chevF.x > 0.0 || u_polyN > 2.5;
     if (u_has > 0.5) {
         vec2 c = vec2(0.5) + (uv - vec2(0.5)) * vec2(0.76, 0.76);
         // the chevron wash keeps the cover's proportions (it may show sharp), cropped to fill the layer
-        if (u_chevF.x > 0.0) c = vec2(0.5) + (p - u_size * 0.5) / max(u_size.x, u_size.y) * 0.9;
+        if (wash) c = vec2(0.5) + (p - u_size * 0.5) / max(u_size.x, u_size.y) * 0.9;
         // behind lyric lines the wash is a soft colour field (1.5x the blur); with no lines, the sharp cover
-        vec2 px = vec2(u_chevF.x > 0.0 ? 1.5 * u_blur / 128.0 : 1.0 / 128.0);
+        vec2 px = vec2(wash ? 1.5 * u_blur / 128.0 : 1.0 / 128.0);
         vec3 sum = texture2D(u_cover, c).rgb * 0.20;
         sum += texture2D(u_cover, c + vec2(px.x * 2.0, 0.0)).rgb * 0.10;
         sum += texture2D(u_cover, c - vec2(px.x * 2.0, 0.0)).rgb * 0.10;
@@ -2469,7 +2507,7 @@ void main() {
         sum += texture2D(u_cover, c - px * vec2(0.0, 8.0)).rgb * 0.04;
         col = sum * 0.65;
         col = mix(col, vec3(0.0), 0.10);
-        if (u_chevF.x > 0.0) {
+        if (wash) {
             // the chevron wash: the cover's own colours, richer and brighter while blurred (the text carries a
             // dark halo); the sharp cover keeps its own colours
             float l = dot(sum, vec3(0.299, 0.587, 0.114));
@@ -2489,6 +2527,15 @@ void main() {
         float a = smoothstep(0.0, f, p.x - chevX(u_chevL, p.y, u_size.y)) * smoothstep(0.0, fr, chevX(u_chevR, p.y, u_size.y) - p.x);
         a *= smoothstep(0.0, u_chevF.y, p.y) * smoothstep(0.0, u_chevF.y, u_size.y - p.y);
         alpha = a * u_chevF.z;
+    }
+    if (u_polyN > 2.5) {
+        alpha = smoothstep(0.0, max(u_mask.x, 0.5), -polyDist(p)) * u_mask.z;
+        if (u_mask.y > 0.0) {
+            // signed distance from the fade line, positive to its right
+            vec2 a = u_fadeL.xy, b = u_fadeL.zw, n = normalize(vec2(b.y - a.y, a.x - b.x));
+            if (n.x < 0.0) n = -n;
+            alpha *= smoothstep(0.0, u_mask.y, dot(p - a, n));
+        }
     }
     if (u_radius > 0.0) {
         float d = hRR(p, vec4(0.0, 0.0, u_size.x, u_size.y), u_radius);

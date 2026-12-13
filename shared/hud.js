@@ -141,7 +141,10 @@
  *             its corners and "dim" (0..0.9) darkens the cover under text. "chevron": { left, right: [x at the top, at
  *             the bend, at the bottom], bendY, feather (24), featherRight (feather), fade (40), alpha (0.8) } (target px) instead fills only the
  *             space between those two "<" edges, feathered, fading at the top and bottom: the wash behind the lyrics
- *             in a grey panel of BMW's gauges (Cluster Media: the right tachometer's); blurred while synced lyric lines
+ *             in a grey panel of BMW's gauges. "mask": { points: [[x, y], ...] (3..16), feather (3), fadeFrom:
+ *             [[x, y], [x, y]], fade, alpha (1) } (target px) instead fills that polygon, fading in from the
+ *             fadeFrom line over "fade" px (Cluster Media: BMW's inner panel of the right tachometer, up to its red
+ *             line); blurred while synced lyric lines
  *             show, the sharp cover otherwise (NO SYNCED LYRICS and the like).
  *   coverart  effect layer (shaders.js coverart): the sharp 128x128 online cover, from the same asset; a quiet vinyl
  *             placeholder while there is no answer.
@@ -2553,6 +2556,11 @@ class HudApp {
             c.uniform(ref, 'u_chevR', ch.r);
             c.uniform(ref, 'u_chevF', ch.f);
             c.uniform(ref, 'u_blur', [this._lyricsReady() ? 1 : 0]);
+            const mk = this._coverMask(w);
+            c.uniform(ref, 'u_poly', mk.poly, { type: 'vec4' });
+            c.uniform(ref, 'u_polyN', [mk.n]);
+            c.uniform(ref, 'u_mask', mk.f);
+            c.uniform(ref, 'u_fadeL', mk.fade);
             c.uniform(ref, 'u_hole', this._hole(w));
             c.uniform(ref, 'u_holeR', [this._holeRadius(w)]);
             c.uniform(ref, 'u_hole2', this._hole2(w));
@@ -3205,6 +3213,23 @@ class HudApp {
         const feather = isNum(c.feather) && c.feather > 0 ? c.feather : 24;
         const featherR = isNum(c.featherRight) && c.featherRight > 0 ? c.featherRight : feather;
         return { l: edge(c.left), r: edge(c.right), f: [feather, isNum(c.fade) && c.fade > 0 ? c.fade : 40, alpha, featherR] };
+    }
+
+    /**
+     * A coverbg's "mask" ({ points: [[x, y], ...] (3 to 16), feather (3), fadeFrom: [[x, y], [x, y]], fade (0),
+     * alpha (1) }, target px) as the shader's u_poly / u_polyN / u_mask / u_fadeL in layer px; u_polyN 0 without one.
+     */
+    _coverMask(w) {
+        const off = { poly: new Array(32).fill(0), n: 0, f: [0, 0, 0, 0], fade: [0, 0, 0, 0] };
+        const m = w.mask;
+        const pt = (a) => Array.isArray(a) && a.length === 2 && a.every(isNum);
+        if (!m || !Array.isArray(m.points) || m.points.length < 3 || m.points.length > 16 || !m.points.every(pt)) return off;
+        const poly = new Array(32).fill(0);
+        m.points.forEach((q, i) => { poly[i * 2] = q[0] - w.x; poly[i * 2 + 1] = q[1] - w.y; });
+        const fadeOk = Array.isArray(m.fadeFrom) && m.fadeFrom.length === 2 && m.fadeFrom.every(pt) && isNum(m.fade) && m.fade > 0;
+        const fade = fadeOk ? [m.fadeFrom[0][0] - w.x, m.fadeFrom[0][1] - w.y, m.fadeFrom[1][0] - w.x, m.fadeFrom[1][1] - w.y] : [0, 0, 0, 0];
+        const alpha = isNum(m.alpha) ? Math.max(0, Math.min(1, m.alpha)) : 1;
+        return { poly: poly, n: m.points.length, f: [isNum(m.feather) && m.feather > 0 ? m.feather : 3, fadeOk ? m.fade : 0, alpha, 0], fade: fade };
     }
 
     /** The lyric lines on the Paw/Horizon media card at the track's current second. */
