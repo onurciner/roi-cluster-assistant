@@ -52,8 +52,8 @@ The app keeps running in the background after the page is closed, so the cluster
 The first install starts **Off**, with BMW's own cluster. The main switch and the other switches are on the page; where the kit runs the screen (mgu-render) there is no separate Settings tab. Without the renderer, the HMI Settings button remains as the fallback.
 
 <p align="center">
-  <img src="../../docs/images/page-cluster-media.png" width="49%" alt="Roiteam Cluster Media page with the main switch and media settings">
-  <img src="../../docs/images/page-cluster-media-off.png" width="49%" alt="Roiteam Cluster Media page with the main switch off">
+  <img src="../../docs/images/page-settings-on.png" width="49%" alt="Roiteam Cluster Media page with the main switch and media settings">
+  <img src="../../docs/images/page-settings-off.png" width="49%" alt="Roiteam Cluster Media page with the main switch off">
   <br><sub>The centre-screen page: on draws the overlay, off returns BMW's own cluster.</sub>
 </p>
 
