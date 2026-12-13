@@ -147,7 +147,7 @@
  *             line); blurred while synced lyric lines
  *             show, the sharp cover otherwise (NO SYNCED LYRICS and the like).
  *   coverart  effect layer (shaders.js coverart): the sharp 128x128 online cover, from the same asset; a quiet vinyl
- *             placeholder while there is no answer.
+ *             placeholder while there is no answer. "radius" px rounds its corners.
  *   weathersky effect layer (shaders.js weathersky): the Horizon theme's whole backdrop or Dusk's left panel, the sky
  *             at the car's weather (clear, partly cloudy, cloudy, rain, snow, fog or storm) and day/night; its map window
  *             (u_hole), BMW's gear letter (u_hole2) and the album cover (u_hole3) are cut through it. Optional "fade" px
@@ -2569,6 +2569,8 @@ class HudApp {
             if (cover) c.bind(ref, 'u_cover', cover);
         } else if (w.type === 'coverart') {
             c.uniform(ref, 'u_has', [this.covers && this.covers.rgba() ? 1 : 0]);
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_radius', [isNum(w.radius) && w.radius > 0 ? Math.min(w.radius, Math.min(w.w, w.h) / 2) : 0]);
             const cover = this._coverAsset(x.ci);
             if (cover) c.bind(ref, 'u_cover', cover);
         } else if (w.type === 'weathersky') {

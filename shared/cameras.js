@@ -16,6 +16,7 @@
 const fs = require('fs');
 const path = require('path');
 const Net = require('./net');
+const CA_ROOTS = require('./ca_roots').ROOTS;
 
 const EVERY_MS = 60 * 60 * 1000;
 const RETRY_MS = 2 * 60 * 1000;
@@ -177,7 +178,7 @@ class Cameras {
         const self = this;
         return new Promise(function (resolve, reject) {
             self.net.request(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA, Accept: 'application/json' },
-                body: body, limit: MAX_BYTES, timeout: WAIT_MS }, function (err, r) {
+                body: body, limit: MAX_BYTES, timeout: WAIT_MS, ca: CA_ROOTS }, function (err, r) {
                 if (err) {
                     // the mirror could not be reached or did not answer: a smaller circle will not help there
                     err.skipHost = true;

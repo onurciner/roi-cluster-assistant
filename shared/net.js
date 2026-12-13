@@ -28,7 +28,7 @@ class Net {
     online() { return !!uplink.lease(this.dataDir); }
 
     /**
-     * GET url; cb(err, { status, headers, body: Buffer }). opts: { headers, limit, timeout, method, body }.
+     * GET url; cb(err, { status, headers, body: Buffer }). opts: { headers, limit, timeout, method, body, ca }.
      * Returns the request object (for abort()), when there is one.
      */
     get(u, opts, cb) {
@@ -57,6 +57,9 @@ class Net {
             if (lookup) reqOpts.lookup = lookup;               // the Store uplink's DNS servers
             const ca = uplink.trustedCa(this.dataDir);
             if (ca) reqOpts.ca = ca;                            // the uplink's own root, when it needs one
+            // opts.ca: the only roots this request trusts (plus the uplink's), for hosts whose root is newer
+            // than Node 8's bundle (ca_roots.js)
+            if (Array.isArray(opts.ca) && opts.ca.length) reqOpts.ca = (ca ? [ca] : []).concat(opts.ca);
             if (opts.body != null) headers['Content-Length'] = Buffer.byteLength(opts.body);
             let req, redirected = false;
             try {
