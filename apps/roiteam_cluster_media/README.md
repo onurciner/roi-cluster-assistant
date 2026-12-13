@@ -16,7 +16,7 @@ speed, map, gauges, telltales and bottom strip stay visible around it. Open **Ro
 apps menu on the centre screen and use the switch: **On** draws the overlay, **Off** returns BMW's own
 cluster.
 
-<p align="center"><img src="../../docs/images/cluster-overview-car.png" width="900" alt="Roiteam Cluster Media on the cluster: RideTube video, synced lyrics and a speed-camera warning"><br><sub>On the cluster: the RideTube video in the map window, synced lyrics in the right tachometer and the speed-camera warning. Video on the car: <a href="https://youtu.be/C1nVxWI15rc">youtu.be/C1nVxWI15rc</a>.</sub></p>
+<p align="center"><img src="../../docs/images/readme-overview.png" width="900" alt="Roiteam Cluster Media on the cluster: RideTube video, synced lyrics and a speed-camera warning"><br><sub>On the cluster: the RideTube video in the map window, synced lyrics in the right tachometer and the speed-camera warning. Video on the car: <a href="https://youtu.be/C1nVxWI15rc">youtu.be/C1nVxWI15rc</a>.</sub></p>
 
 ## What it shows
 

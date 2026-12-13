@@ -11,7 +11,7 @@ exactly as it was.
 
 **iDrive 7 only. cluster-render 0.5.1 or newer is required.**
 
-<p align="center"><img src="docs/images/cluster-overview-car.png" width="960" alt="Roiteam Cluster Media on the instrument cluster: RideTube video in the map window, synced lyrics in the right tachometer and a speed-camera warning"><br><sub>On the cluster: (1) the RideTube video in BMW's map window, (2) synced lyrics in the right tachometer,
+<p align="center"><img src="docs/images/readme-overview.png" width="960" alt="Roiteam Cluster Media on the instrument cluster: RideTube video in the map window, synced lyrics in the right tachometer and a speed-camera warning"><br><sub>On the cluster: (1) the RideTube video in BMW's map window, (2) synced lyrics in the right tachometer,
 (3) the speed-camera warning. A photo of the car with the lyrics panel as it is; the video frame is a placeholder,
 the radar card is drawn by the app's own code, and the lyric lines and street name are blurred.</sub></p>
 
