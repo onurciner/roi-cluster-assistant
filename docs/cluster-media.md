@@ -85,6 +85,11 @@ connection `<app id>_video`) reads the newest frame about 20 times a second, sca
 picture's aspect. No new frame for 2.5 s (no video, paused, ended, or RideTube's own while-driving rule
 stopping the picture): the layer goes and the map shows. Only while Cluster Media is on.
 
+RideTube decodes only while its player is on the centre screen. So that the cluster's picture goes on in the
+car's menu or another app, `video_mirror.js` touches `/dev/shm/roiteam-cluster-video-want` every 2 s while the
+switch is on (and deletes it when off); the fork's app (0.7.3+) keeps decoding while that file is fresh (6 s),
+something plays and RideTube's while-driving rule allows the video.
+
 ## The layout
 
 `apps/roiteam_cluster_media/hud/layouts/media.json` (`schemaVersion: 2`) is the only layout. It is an

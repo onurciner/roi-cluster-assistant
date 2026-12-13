@@ -9,6 +9,10 @@
  * the picture at its own aspect, centred. When no new frame has come for STALE_MS (RideTube closed, paused, the video
  * ended, or RideTube stopped the picture while driving), the layer goes and BMW's map shows again.
  *
+ * While wanted, it also touches WANT_PATH every WANT_MS: RideTube (the fork, app 0.7.3+) then keeps decoding while its
+ * player is not on the centre screen (the car's menu, another app), so the cluster's picture goes on; RideTube's own
+ * while-driving rule still stops it. The file goes when the setting is off.
+ *
  * Frames go at half size (SCALE) and the cluster scales them up: cluster-render's upload cap is 5500 KB/s for every
  * client together, and a whole 1088x480 frame is 783 KB.
  *
@@ -21,6 +25,8 @@ const fs = require('fs');
 const { ClusterRender } = require('./cluster_render_client');
 
 const PATH = '/dev/shm/mgu-video-ridetube-mirror';
+const WANT_PATH = '/dev/shm/roiteam-cluster-video-want';
+const WANT_MS = 2000;
 const MAGIC = 0x4656474d;               // "MGVF"
 const HEAD = 64;                        // magic, version, w, h, seq, slot, nslot, matrix, full, pad[7] (u32 each)
 const POLL_MS = 50;
@@ -34,6 +40,8 @@ class VideoMirror {
     constructor(opts) {
         this.log = opts.log || { info: function () {}, warn: function () {} };
         this.path = opts.path || PATH;
+        this.wantPath = opts.wantPath || WANT_PATH;
+        this.wantAt = 0;                 // Date.now() of the last touch of wantPath, 0 while it is not ours
         this.want = opts.want || function () { return false; };
         this.app = (opts.app || 'roiteam_cluster_media') + '_video';
         this.socketPath = opts.socketPath;
@@ -65,6 +73,7 @@ class VideoMirror {
         if (this.timer) clearInterval(this.timer);
         this.timer = null;
         this._hide();
+        this._unwant();
         if (this.client) this.client.close();
         this.client = null;
     }
@@ -85,8 +94,27 @@ class VideoMirror {
 
     _off() {
         this._hide();
+        this._unwant();
         this.lastSeq = null;
         this.state = 'off';
+    }
+
+    /** Tell RideTube the cluster shows its video: the want file's mtime now (made 0644 when missing). */
+    _touchWant(now) {
+        try {
+            const t = now / 1000;
+            try { fs.utimesSync(this.wantPath, t, t); } catch (e) {
+                if (e.code !== 'ENOENT') throw e;
+                fs.writeFileSync(this.wantPath, 'roiteam_cluster_media centerVideo\n', { mode: 0o644 });
+            }
+            this.wantAt = now;
+        } catch (e) { this._warn('want file: ' + e.message); this.wantAt = now; }
+    }
+
+    _unwant() {
+        if (!this.wantAt) return;
+        this.wantAt = 0;
+        try { fs.unlinkSync(this.wantPath); } catch (e) { /* gone already */ }
     }
 
     _client() {
@@ -112,6 +140,7 @@ class VideoMirror {
         if (!this.want()) { if (this.state !== 'off') this._off(); return; }
         if (this.state === 'off') this.state = 'waiting';
         const now = Date.now();
+        if (now - this.wantAt >= WANT_MS) this._touchWant(now);
         let fd;
         try { fd = fs.openSync(this.path, 'r'); } catch (e) {
             // no mirror: RideTube (the fork) never played a video since the unit started
@@ -207,4 +236,4 @@ class VideoMirror {
     }
 }
 
-module.exports = { VideoMirror, PATH, WIN, STALE_MS };
+module.exports = { VideoMirror, PATH, WANT_PATH, WIN, STALE_MS };
