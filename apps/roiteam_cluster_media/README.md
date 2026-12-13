@@ -34,7 +34,7 @@ cluster.
   map window with rounded corners (or square: the **Video corners** switch), also while the car's menu or
   another app is open. Needs the RideTube fork [onurciner/ridetube-c](https://github.com/onurciner/ridetube-c);
   see the [main README](../../README.md#ridetube-video-in-the-cluster). The **BC button** on the indicator
-  stalk hides the video (the map shows) and shows it again; held, it shows the video over the whole cluster.
+  stalk hides the video (the map shows) and shows it again; held, the video fills the whole cluster, edge to edge.
 - **Speed-camera warning.** A fixed camera from OpenStreetMap within 1 km ahead shows a red card at the
   bottom of the map, just above BMW's street name, with a bar that fills as the camera nears; it flashes while
   you are above the camera's limit, then disappears after it is passed. Needs a GPS fix and internet for fresh

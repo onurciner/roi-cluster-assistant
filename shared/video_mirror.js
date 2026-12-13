@@ -16,8 +16,8 @@
  * Frames go at half size (SCALE) and the cluster scales them up: cluster-render's upload cap is 5500 KB/s for every
  * client together, and a whole 1088x480 frame is 783 KB.
  *
- * A long press on BC (toggleBig) shows the picture over the whole cluster (WIN_BIG, at its aspect, centred; frames at
- * 1/SCALE_BIG so the upload stays the same) in class "overlay", above the media widgets and BMW's gauges and under
+ * A long press on BC (toggleBig) shows the picture over the whole cluster (WIN_BIG, filled edge to edge: a 16:9 video
+ * loses its top and bottom; frames at 1/SCALE_BIG so the upload stays about the same) in class "overlay", above the media widgets and BMW's gauges and under
  * the speed-camera card; held again, back to the map window.
  *
  * Rounded corners (RADIUS): cluster-render's video layers are plain rectangles, so the frame goes as an r8 asset (the
@@ -43,10 +43,10 @@ const STALE_MS = 2500;
 const SCALE = 2;                        // frames go at 1/SCALE of the shown size
 const FPS = 20;
 const WIN = { x: 416, y: 120, w: 1088, h: 480 };   // BMW's map window on the 1920x720 panel (waze.js)
-// The big picture (a long press on BC): the whole 1920x720 panel, over the gauges; frames at 1/SCALE_BIG so the
-// upload stays about the size of the map window's (a 16:9 video: 1280x720 shown from 426x240 frames)
+// The big picture (a long press on BC): the whole 1920x720 panel, over the gauges, filled (the video's top and bottom,
+// or sides, cut off); frames at 1/SCALE_BIG so the upload stays about the size of the map window's (548x204 frames)
 const WIN_BIG = { x: 0, y: 0, w: 1920, h: 720 };
-const SCALE_BIG = 3;
+const SCALE_BIG = 3.5;
 const MAX_SIDE = 2048;
 const RADIUS = 16;                      // px on the panel
 
@@ -266,16 +266,24 @@ class VideoMirror {
     }
 
     /**
-     * Fit w x h into the map window (or the whole panel while big) at its own aspect; the frame at 1/SCALE (SCALE_BIG),
-     * width a multiple of 4, height even.
+     * The map window: w x h fitted at its own aspect, centred. Big: the whole panel filled, the source cropped to the
+     * panel's aspect (crop: cx, cy, cw, ch in source pixels, even). The frame at 1/SCALE (SCALE_BIG), width a multiple
+     * of 4, height even.
      */
     _geometry(sw, sh) {
-        const win = this.big ? WIN_BIG : WIN, sc = this.big ? SCALE_BIG : SCALE;
-        const k = Math.min(win.w / sw, win.h / sh);
-        const vw = Math.max(16, Math.floor(sw * k / sc / 4) * 4), vh = Math.max(16, Math.floor(sh * k / sc / 2) * 2);
-        const lw = vw * sc, lh = vh * sc;
-        return { sw: sw, sh: sh, vw: vw, vh: vh, w: lw, h: lh, big: this.big,
-            x: win.x + Math.round((win.w - lw) / 2), y: win.y + Math.round((win.h - lh) / 2) };
+        if (this.big) {
+            const win = WIN_BIG, ta = win.w / win.h;
+            let cw = sw, ch = sh;
+            if (sw / sh < ta) ch = Math.min(sh, Math.round(sw / ta / 2) * 2); else cw = Math.min(sw, Math.round(sh * ta / 2) * 2);
+            const crop = { cx: Math.floor((sw - cw) / 4) * 2, cy: Math.floor((sh - ch) / 4) * 2, cw: cw, ch: ch };
+            const vw = Math.max(16, Math.floor(win.w / SCALE_BIG / 4) * 4), vh = Math.max(16, Math.floor(win.h / SCALE_BIG / 2) * 2);
+            return { sw: sw, sh: sh, vw: vw, vh: vh, w: win.w, h: win.h, x: win.x, y: win.y, big: true, crop: crop };
+        }
+        const k = Math.min(WIN.w / sw, WIN.h / sh);
+        const vw = Math.max(16, Math.floor(sw * k / SCALE / 4) * 4), vh = Math.max(16, Math.floor(sh * k / SCALE / 2) * 2);
+        const lw = vw * SCALE, lh = vh * SCALE;
+        return { sw: sw, sh: sh, vw: vw, vh: vh, w: lw, h: lh, big: false, crop: { cx: 0, cy: 0, cw: sw, ch: sh },
+            x: WIN.x + Math.round((WIN.w - lw) / 2), y: WIN.y + Math.round((WIN.h - lh) / 2) };
     }
 
     _show(sw, sh) {
@@ -313,7 +321,9 @@ class VideoMirror {
 
     _maps(g) {
         const col = (n, from) => { const a = new Uint32Array(n); for (let i = 0; i < n; i++) a[i] = Math.min(from - 1, Math.floor((i + 0.5) * from / n)); return a; };
-        return { yx: col(g.vw, g.sw), yy: col(g.vh, g.sh), cx: col(g.vw / 2, g.sw / 2), cy: col(g.vh / 2, g.sh / 2) };
+        const c = g.crop, off = (a, d) => { for (let i = 0; i < a.length; i++) a[i] += d; return a; };
+        return { yx: off(col(g.vw, c.cw), c.cx), yy: off(col(g.vh, c.ch), c.cy),
+            cx: off(col(g.vw / 2, c.cw / 2), c.cx / 2), cy: off(col(g.vh / 2, c.ch / 2), c.cy / 2) };
     }
 
     /**
