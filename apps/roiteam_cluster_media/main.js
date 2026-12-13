@@ -29,8 +29,32 @@ mgu.run({
         const video = new VideoMirror({ log: ctx.log, socketPath: hud.socketPath, app: ctx.spec.id,
             want: () => hud.setting('hudLayout') === true && ctx.settings.get('centerVideo') === true });
         hud.videoMirror = video;
-        ctx.settings.onChange((key) => { if (key === 'centerVideo' || key === 'hudLayout') video.check(); });
+        // the BC button on the indicator stalk (de.bmw.body.Light IndicatorSteeringColumn, operationColumnStalks bit 64,
+        // as adivro-hub/Cluster-threeads reads it; listen-only): each press hides the video (the map shows) or shows it
+        // again. Subscribed only while Centre: Video is on.
+        const BC_BIT = 64;
+        let bcSub = null, bcPrev = 0;
+        const bcSync = () => {
+            const on = ctx.settings.get('centerVideo') === true;
+            if (on && !bcSub) {
+                bcSub = Promise.resolve().then(() => ctx.signals.watch('de.bmw.body.Light', '1', {
+                    IndicatorSteeringColumn: (v) => {
+                        const n = Number(v && typeof v === 'object' ? v.operationColumnStalks : v) || 0, down = n & BC_BIT;
+                        if (down && !bcPrev) video.toggleHidden();
+                        bcPrev = down;
+                    },
+                }, ctx.log)).catch((e) => { ctx.log.warn('BC button: ' + e); return null; });
+            } else if (!on && bcSub) {
+                bcSub.then((r) => r && r.shutdown && r.shutdown()).catch(() => {});
+                bcSub = null; bcPrev = 0;
+            }
+        };
+        ctx.settings.onChange((key) => {
+            if (key === 'centerVideo' || key === 'hudLayout') video.check();
+            if (key === 'centerVideo') bcSync();
+        });
         video.start();
+        bcSync();
         // The page carries every switch. Where the kit runs the screen (mgu-render), the Settings tab is
         // redundant and left out; on the HMI's standard layout it stays as the fallback for touchless units.
         ctx.hideButton('BTN_SETTINGS');

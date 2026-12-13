@@ -77,6 +77,7 @@ class VideoMirror {
         this.ref = 0;                    // the layer (an effect, or a video in the fallback), 0 while none
         this.tex = 0;                    // the effect's r8 asset, 0 while none
         this.rounded = opts.rounded !== false;   // false after the service refused the rounded pair
+        this.userHidden = false;         // the BC button hid the video (map shows) until pressed again
         this.geo = null;                 // { sw, sh, vw, vh, x, y, w, h } of the layer
         this.head = Buffer.alloc(HEAD);
         this.src = null;                 // one I420 frame as read
@@ -111,7 +112,14 @@ class VideoMirror {
     /** A setting changed: off at once when no longer wanted (the next tick would do it too). */
     check() { if (!this.want()) this._off(); }
 
-    /** For the settings page: state (off, waiting, playing), the frame size and the frames sent a second. */
+    /** The BC button: hide the video (BMW's map shows) or show it again. RideTube keeps decoding meanwhile. */
+    toggleHidden() {
+        this.userHidden = !this.userHidden;
+        this.log.info('video mirror: BC button, video ' + (this.userHidden ? 'hidden, the map shows' : 'shown again'));
+        if (this.userHidden) this._hide();
+    }
+
+    /** For the settings page: state (off, waiting, playing, hidden), the frame size and the frames sent a second. */
     info() {
         return { state: this.state, w: this.geo ? this.geo.sw : 0, h: this.geo ? this.geo.sh : 0, fps: this.fps, problem: this.problem };
     }
@@ -125,6 +133,7 @@ class VideoMirror {
     _off() {
         this._hide();
         this._unwant();
+        this.userHidden = false;
         this.lastSeq = null;
         this.state = 'off';
     }
@@ -187,6 +196,7 @@ class VideoMirror {
         if (this.state === 'off') this.state = 'waiting';
         const now = Date.now();
         if (now - this.wantAt >= WANT_MS) this._touchWant(now);
+        if (this.userHidden) { if (this.ref) this._hide(); this.state = 'hidden'; return; }
         let fd;
         try { fd = fs.openSync(this.path, 'r'); } catch (e) {
             // no mirror: RideTube (the fork) never played a video since the unit started
