@@ -139,9 +139,10 @@
  *             fading into black; samples the 128x128 RGBA cover asset (u_cover, u_has) and cuts the map and gear holes.
  *             "full": true covers its whole widget at one alpha (for the Cluster Media lyrics panel), "radius" rounds
  *             its corners and "dim" (0..0.9) darkens the cover under text. "chevron": { left, right: [x at the top, at
- *             the bend, at the bottom], bendY, feather (24), fade (40), alpha (0.8) } (target px) instead fills only the
+ *             the bend, at the bottom], bendY, feather (24), featherRight (feather), fade (40), alpha (0.8) } (target px) instead fills only the
  *             space between those two "<" edges, feathered, fading at the top and bottom: the wash behind the lyrics
- *             in a grey panel of BMW's gauges (Cluster Media: the right tachometer's).
+ *             in a grey panel of BMW's gauges (Cluster Media: the right tachometer's); blurred while synced lyric lines
+ *             show, the sharp cover otherwise (NO SYNCED LYRICS and the like).
  *   coverart  effect layer (shaders.js coverart): the sharp 128x128 online cover, from the same asset; a quiet vinyl
  *             placeholder while there is no answer.
  *   weathersky effect layer (shaders.js weathersky): the Horizon theme's whole backdrop or Dusk's left panel, the sky
@@ -2551,6 +2552,7 @@ class HudApp {
             c.uniform(ref, 'u_chevL', ch.l);
             c.uniform(ref, 'u_chevR', ch.r);
             c.uniform(ref, 'u_chevF', ch.f);
+            c.uniform(ref, 'u_blur', [this._lyricsReady() ? 1 : 0]);
             c.uniform(ref, 'u_hole', this._hole(w));
             c.uniform(ref, 'u_holeR', [this._holeRadius(w)]);
             c.uniform(ref, 'u_hole2', this._hole2(w));
@@ -3193,14 +3195,16 @@ class HudApp {
      * as the shader's u_chevL / u_chevR / u_chevF in layer px; all zero (off) without one or with a bad one.
      */
     _chevron(w) {
-        const off = { l: [0, 0, 0, 0], r: [0, 0, 0, 0], f: [0, 0, 0] };
+        const off = { l: [0, 0, 0, 0], r: [0, 0, 0, 0], f: [0, 0, 0, 0] };
         const c = w.chevron;
         const three = (a) => Array.isArray(a) && a.length === 3 && a.every(isNum);
         if (!c || !three(c.left) || !three(c.right) || !isNum(c.bendY)) return off;
         const by = c.bendY - w.y;
         const edge = (a) => [a[0] - w.x, a[1] - w.x, a[2] - w.x, by];
         const alpha = isNum(c.alpha) ? Math.max(0, Math.min(1, c.alpha)) : 0.8;
-        return { l: edge(c.left), r: edge(c.right), f: [isNum(c.feather) && c.feather > 0 ? c.feather : 24, isNum(c.fade) && c.fade > 0 ? c.fade : 40, alpha] };
+        const feather = isNum(c.feather) && c.feather > 0 ? c.feather : 24;
+        const featherR = isNum(c.featherRight) && c.featherRight > 0 ? c.featherRight : feather;
+        return { l: edge(c.left), r: edge(c.right), f: [feather, isNum(c.fade) && c.fade > 0 ? c.fade : 40, alpha, featherR] };
     }
 
     /** The lyric lines on the Paw/Horizon media card at the track's current second. */
@@ -3515,6 +3519,12 @@ class HudApp {
             x.c.uniform(x.ref, 'u_rpm', [rv]);
             // the shader's u_hole is kept by _mapLive; no size change here
             x.c.uniform(x.ref, 'u_flash', [this.flash ? 1 : 0]);
+        } else if (w.type === 'coverbg') {
+            // the lyrics wash: blurred behind lyric lines, the sharp cover when the song has none
+            const b = this._lyricsReady() ? 1 : 0;
+            if (!force && b === x.last) return;
+            x.last = b;
+            x.c.uniform(x.ref, 'u_blur', [b]);
         } else if (w.type === 'dog') {
             // walk only while the car stands; settle the gait over about half a second when it moves
             const sp = this._raw('speed');

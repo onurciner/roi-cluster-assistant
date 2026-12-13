@@ -2412,7 +2412,9 @@ const COVERBG = `// Nocturne's right half: the album cover, blurred and stretche
 // window and BMW's gear letter out of the half.
 // u_chevF.x > 0: a soft wash shaped like a grey panel inside BMW's gauges instead (Cluster Media lyrics, the right tach):
 // between two bent edges, u_chevL / u_chevR = (x at the top, x at the bend, x at the bottom, y of the bend) in layer px,
-// feathered over u_chevF.x px across and u_chevF.y px at the top and bottom; u_chevF.z is its strongest alpha.
+// feathered over u_chevF.x px across (u_chevF.w px on the right edge, when > 0) and u_chevF.y px at the top and bottom;
+// u_chevF.z is its strongest alpha. u_blur scales the chevron wash's blur: 1 while lyric lines show, 0 (the sharp
+// cover, its own colours) while there are none (NO SYNCED LYRICS, SEARCHING, ...).
 precision mediump float;
 varying vec2 v_uv;
 uniform vec2 u_size;
@@ -2420,7 +2422,8 @@ uniform sampler2D u_cover;
 uniform float u_has;
 uniform vec4 u_chevL;
 uniform vec4 u_chevR;
-uniform vec3 u_chevF;
+uniform vec4 u_chevF;
+uniform float u_blur;
 uniform float u_full;
 uniform float u_radius;
 uniform float u_dim;
@@ -2447,8 +2450,10 @@ void main() {
     float alpha;
     if (u_has > 0.5) {
         vec2 c = vec2(0.5) + (uv - vec2(0.5)) * vec2(0.76, 0.76);
-        // the chevron wash is a colour field behind text, not a picture: three times the blur
-        vec2 px = vec2(u_chevF.x > 0.0 ? 3.0 / 128.0 : 1.0 / 128.0);
+        // the chevron wash keeps the cover's proportions (it may show sharp), cropped to fill the layer
+        if (u_chevF.x > 0.0) c = vec2(0.5) + (p - u_size * 0.5) / max(u_size.x, u_size.y) * 0.9;
+        // behind lyric lines the wash is a soft colour field (1.5x the blur); with no lines, the sharp cover
+        vec2 px = vec2(u_chevF.x > 0.0 ? 1.5 * u_blur / 128.0 : 1.0 / 128.0);
         vec3 sum = texture2D(u_cover, c).rgb * 0.20;
         sum += texture2D(u_cover, c + vec2(px.x * 2.0, 0.0)).rgb * 0.10;
         sum += texture2D(u_cover, c - vec2(px.x * 2.0, 0.0)).rgb * 0.10;
@@ -2465,9 +2470,11 @@ void main() {
         col = sum * 0.65;
         col = mix(col, vec3(0.0), 0.10);
         if (u_chevF.x > 0.0) {
-            // the chevron wash: the cover's own colours, richer and brighter (the text carries a dark halo)
+            // the chevron wash: the cover's own colours, richer and brighter while blurred (the text carries a
+            // dark halo); the sharp cover keeps its own colours
             float l = dot(sum, vec3(0.299, 0.587, 0.114));
-            col = clamp(mix(vec3(l), sum, 1.45) * 1.1, 0.0, 1.0);
+            float k = clamp(u_blur, 0.0, 1.0);
+            col = clamp(mix(sum, mix(vec3(l), sum, 1.45) * 1.1, k), 0.0, 1.0);
         }
         alpha = smoothstep(0.0, 0.52, uv.x) * 0.92;
     } else {
@@ -2478,7 +2485,8 @@ void main() {
     if (u_full > 0.5) alpha = 1.0;
     if (u_chevF.x > 0.0) {
         float f = u_chevF.x;
-        float a = smoothstep(0.0, f, p.x - chevX(u_chevL, p.y, u_size.y)) * smoothstep(0.0, f, chevX(u_chevR, p.y, u_size.y) - p.x);
+        float fr = u_chevF.w > 0.0 ? u_chevF.w : f;
+        float a = smoothstep(0.0, f, p.x - chevX(u_chevL, p.y, u_size.y)) * smoothstep(0.0, fr, chevX(u_chevR, p.y, u_size.y) - p.x);
         a *= smoothstep(0.0, u_chevF.y, p.y) * smoothstep(0.0, u_chevF.y, u_size.y - p.y);
         alpha = a * u_chevF.z;
     }
