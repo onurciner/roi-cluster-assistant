@@ -3548,6 +3548,12 @@ class HudApp {
             x.c.uniform(x.ref, 'u_rpm', [rv]);
             // the shader's u_hole is kept by _mapLive; no size change here
             x.c.uniform(x.ref, 'u_flash', [this.flash ? 1 : 0]);
+        } else if (w.type === 'coverart' && w.showWhen) {
+            // "showWhen" on a cover: shown or hidden as a whole (the Cluster Media lyrics panel's two covers)
+            const on = this._shownNow(w);
+            if (!force && on === x.last) return;
+            x.last = on;
+            x.c.set(x.ref, { visible: on });
         } else if (w.type === 'coverbg') {
             // the lyrics wash: blurred behind lyric lines, the sharp cover when the song has none
             const b = this._lyricsReady() ? 1 : 0;

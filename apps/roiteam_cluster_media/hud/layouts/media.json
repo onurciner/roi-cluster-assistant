@@ -263,7 +263,8 @@
       "w": 54,
       "h": 54,
       "radius": 6,
-      "toggle": "lyrics"
+      "toggle": "lyrics",
+      "showWhen": "lyrics"
     },
     {
       "id": "artist_lyrics",
@@ -280,7 +281,7 @@
       "align": "left",
       "ellipsis": true,
       "shadow": 0.6,
-      "showWhen": "media",
+      "showWhen": "lyrics",
       "toggle": "lyrics"
     },
     {
@@ -298,7 +299,74 @@
       "align": "left",
       "ellipsis": true,
       "shadow": 0.6,
-      "showWhen": "media",
+      "showWhen": "lyrics",
+      "toggle": "lyrics"
+    },
+    {
+      "id": "cover_center",
+      "type": "coverart",
+      "class": "content",
+      "z": 3,
+      "x": 1542,
+      "y": 230,
+      "w": 96,
+      "h": 96,
+      "radius": 8,
+      "showWhen": "!lyrics",
+      "toggle": "lyrics"
+    },
+    {
+      "id": "title_center",
+      "type": "text",
+      "class": "content",
+      "z": 5,
+      "x": 1460,
+      "y": 334,
+      "w": 260,
+      "h": 30,
+      "text": "{{mediaTitle}}",
+      "font": "r_label",
+      "color": "fg",
+      "align": "center",
+      "ellipsis": true,
+      "shadow": 0.6,
+      "showWhen": "!lyrics",
+      "toggle": "lyrics"
+    },
+    {
+      "id": "artist_center",
+      "type": "text",
+      "class": "content",
+      "z": 5,
+      "x": 1460,
+      "y": 364,
+      "w": 260,
+      "h": 24,
+      "text": "{{mediaArtist}}",
+      "font": "v_label",
+      "color": "accent2",
+      "align": "center",
+      "ellipsis": true,
+      "shadow": 0.6,
+      "showWhen": "!lyrics",
+      "toggle": "lyrics"
+    },
+    {
+      "id": "lyric_status",
+      "type": "text",
+      "class": "content",
+      "z": 5,
+      "x": 1460,
+      "y": 396,
+      "w": 260,
+      "h": 24,
+      "text": "{{lyricNow}}",
+      "font": "lyric_mid",
+      "color": "lyricFar",
+      "align": "center",
+      "ellipsis": true,
+      "shadow": 0.6,
+      "showWhen": "!lyrics",
       "toggle": "lyrics"
     },
     {
@@ -338,7 +406,8 @@
         "lyric_mid"
       ],
       "shadow": 0.6,
-      "toggle": "lyrics"
+      "toggle": "lyrics",
+      "showWhen": "lyrics"
     },
     {
       "id": "lyric_next",

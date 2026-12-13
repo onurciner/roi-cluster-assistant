@@ -81,8 +81,11 @@ The fourth switch, `centerVideo` (off = Maps), shows the video playing in RideTu
 copies every frame it shows to `/dev/shm/mgu-video-ridetube-mirror`, an MGVF file readable by other apps
 (the renderer's own file stays 0600). `shared/video_mirror.js` (started from `main.js`, its own cluster-render
 connection `<app id>_video`) reads the newest frame about 20 times a second, scales it to half size
-(cluster-render's upload cap is 5500 KB/s for everyone) and sends it as a video layer, centred at the
-picture's aspect. No new frame for 2.5 s (no video, paused, ended, or RideTube's own while-driving rule
+(cluster-render's upload cap is 5500 KB/s for everyone) and sends it centred at the picture's aspect, with
+16 px rounded corners: cluster-render's video layers are plain rectangles, so the frame goes as an r8 asset
+(the same 4:2:0 atlas) drawn by an effect layer (`YUV_FS`: BT.709 limited range to RGB, the corners cut). If
+the service refuses that pair or puts it in error, it falls back to a plain video layer (square corners).
+On the bench, `ROI_VIDEO_MIRROR` and `ROI_VIDEO_WANT` point the mirror and want files elsewhere (no /dev/shm). No new frame for 2.5 s (no video, paused, ended, or RideTube's own while-driving rule
 stopping the picture): the layer goes and the map shows. Only while Cluster Media is on.
 
 RideTube decodes only while its player is on the centre screen. So that the cluster's picture goes on in the

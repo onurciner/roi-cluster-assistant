@@ -16,6 +16,11 @@
  * Frames go at half size (SCALE) and the cluster scales them up: cluster-render's upload cap is 5500 KB/s for every
  * client together, and a whole 1088x480 frame is 783 KB.
  *
+ * Rounded corners (RADIUS): cluster-render's video layers are plain rectangles, so the frame goes as an r8 asset (the
+ * same 4:2:0 atlas, one byte a pixel) drawn by an effect layer (YUV_FS): BT.709 limited range to RGB, the corners cut
+ * with an antialiased rounded rect, BMW's map showing there. Should the service refuse that pair or put it in error,
+ * this falls back to a plain video layer (square corners) for as long as the app runs.
+ *
  *   const vm = new VideoMirror({ log, socketPath, app: ctx.spec.id, want: () => ... });
  *   vm.start(); vm.check(); vm.info(); vm.stop();
  *
@@ -35,18 +40,43 @@ const SCALE = 2;                        // frames go at 1/SCALE of the shown siz
 const FPS = 20;
 const WIN = { x: 416, y: 120, w: 1088, h: 480 };   // BMW's map window on the 1920x720 panel (waze.js)
 const MAX_SIDE = 2048;
+const RADIUS = 16;                      // px on the panel
+
+// The atlas (r8, vw x vh*1.5: Y on top, then U and V side by side in vh/2 rows) to RGB, BT.709 limited range (ytdec's
+// MGVF header: matrix 1, full 0), with rounded corners. v_uv (0,0) is the layer's top left, as the atlas's first row.
+const YUV_FS = `precision mediump float;
+varying vec2 v_uv;
+uniform sampler2D u_yuv;
+uniform vec2 u_size;
+uniform float u_radius;
+void main() {
+    float y = texture2D(u_yuv, vec2(v_uv.x, v_uv.y / 1.5)).r;
+    float cy = (1.0 + v_uv.y * 0.5) / 1.5;
+    float u = texture2D(u_yuv, vec2(v_uv.x * 0.5, cy)).r - 0.5;
+    float v = texture2D(u_yuv, vec2(0.5 + v_uv.x * 0.5, cy)).r - 0.5;
+    float l = (y - 0.0627451) * 1.1643836;
+    vec3 rgb = clamp(vec3(l + 1.7927411 * v, l - 0.2132486 * u - 0.5329093 * v, l + 2.1124018 * u), 0.0, 1.0);
+    vec2 p = v_uv * u_size, hs = u_size * 0.5;
+    vec2 q = abs(p - hs) - (hs - vec2(u_radius));
+    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - u_radius;
+    gl_FragColor = vec4(rgb, clamp(0.5 - d, 0.0, 1.0));
+}
+`;
 
 class VideoMirror {
     constructor(opts) {
         this.log = opts.log || { info: function () {}, warn: function () {} };
-        this.path = opts.path || PATH;
-        this.wantPath = opts.wantPath || WANT_PATH;
+        // ROI_VIDEO_MIRROR / ROI_VIDEO_WANT: other paths for the bench on a PC (no /dev/shm there)
+        this.path = opts.path || process.env.ROI_VIDEO_MIRROR || PATH;
+        this.wantPath = opts.wantPath || process.env.ROI_VIDEO_WANT || WANT_PATH;
         this.wantAt = 0;                 // Date.now() of the last touch of wantPath, 0 while it is not ours
         this.want = opts.want || function () { return false; };
         this.app = (opts.app || 'roiteam_cluster_media') + '_video';
         this.socketPath = opts.socketPath;
         this.client = null;
-        this.ref = 0;                    // the video layer, 0 while none
+        this.ref = 0;                    // the layer (an effect, or a video in the fallback), 0 while none
+        this.tex = 0;                    // the effect's r8 asset, 0 while none
+        this.rounded = opts.rounded !== false;   // false after the service refused the rounded pair
         this.geo = null;                 // { sw, sh, vw, vh, x, y, w, h } of the layer
         this.head = Buffer.alloc(HEAD);
         this.src = null;                 // one I420 frame as read
@@ -121,9 +151,15 @@ class VideoMirror {
         if (this.client) return this.client;
         const c = new ClusterRender(this.app, this.socketPath);
         c.on('layer', (ref, state, reason) => {
-            if (ref === this.ref && (state === 'error' || state === 'stalled')) this._warn('layer ' + state + (reason ? ': ' + reason : ''));
+            if (ref !== this.ref || (state !== 'error' && state !== 'stalled')) return;
+            if (state === 'error' && this.tex) return this._fallback('layer error' + (reason ? ': ' + reason : ''));
+            this._warn('layer ' + state + (reason ? ': ' + reason : ''));
         });
-        c.on('refused', (op, ref, reason) => { if (ref === this.ref) this._warn(op + ' refused: ' + reason); });
+        c.on('refused', (op, ref, reason) => {
+            if (ref !== this.ref && !(ref === this.tex && this.tex)) return;
+            if (this.tex) return this._fallback(op + ' refused: ' + reason);
+            this._warn(op + ' refused: ' + reason);
+        });
         c.connect();
         this.client = c;
         return c;
@@ -131,9 +167,19 @@ class VideoMirror {
 
     _hide() {
         if (this.ref && this.client) this.client.drop(this.ref);
+        if (this.tex && this.client) this.client.drop(this.tex);   // after its layer: an asset a layer samples is kept
         if (this.ref) this.log.info('video mirror: hidden, the map shows');
         this.ref = 0;
+        this.tex = 0;
         this.geo = null;
+    }
+
+    /** The rounded pair refused or in error: a plain video layer from the next frame on. */
+    _fallback(why) {
+        if (!this.rounded) return;
+        this.rounded = false;
+        this.log.warn('video mirror: rounded corners unavailable (' + why + '), square video layer instead');
+        this._hide();
     }
 
     _tick() {
@@ -193,14 +239,23 @@ class VideoMirror {
             this._hide();
             const g = this._geometry(sw, sh);
             this.geo = g;
-            this.ref = c.video({ target: 'panel', klass: 'content', z: -100, x: g.x, y: g.y, w: g.w, h: g.h, vw: g.vw, vh: g.vh, fps: FPS });
+            const place = { target: 'panel', klass: 'content', z: -100, x: g.x, y: g.y, w: g.w, h: g.h };
+            if (this.rounded) {
+                this.tex = c.asset({ target: 'panel', format: 'r8', w: g.vw, h: g.vh * 3 / 2, sampling: 'bilinear' });
+                this.ref = c.effect(Object.assign({ fs: YUV_FS }, place));
+                c.bind(this.ref, 'u_yuv', this.tex);
+                c.uniform(this.ref, 'u_size', [g.w, g.h]);
+                c.uniform(this.ref, 'u_radius', [RADIUS]);
+            } else {
+                this.ref = c.video(Object.assign({ vw: g.vw, vh: g.vh, fps: FPS }, place));
+            }
             this.atlas = Buffer.alloc(g.vw * g.vh * 3 / 2);
             this.maps = this._maps(g);
             this.problem = '';
             this.log.info('video mirror: ' + sw + 'x' + sh + ' shown at ' + g.w + 'x' + g.h + ' (' + g.x + ',' + g.y + '), frames ' + g.vw + 'x' + g.vh);
         }
         this._pack();
-        if (c.frame(this.ref, this.atlas)) {
+        if (this.tex ? c.pixels(this.tex, null, this.atlas) !== false : c.frame(this.ref, this.atlas)) {
             this.state = 'playing';
             this.sent++;
             this.fpsN++;
@@ -236,4 +291,4 @@ class VideoMirror {
     }
 }
 
-module.exports = { VideoMirror, PATH, WANT_PATH, WIN, STALE_MS };
+module.exports = { VideoMirror, PATH, WANT_PATH, WIN, STALE_MS, YUV_FS, RADIUS };
