@@ -18,17 +18,24 @@ const path = require('path');
 const Net = require('./net');
 
 const EVERY_MS = 60 * 60 * 1000;
-const RETRY_MS = 5 * 60 * 1000;
+const RETRY_MS = 2 * 60 * 1000;
 const MOVE_MS = 10 * 60 * 1000;
 const MOVE_KM = 20;
 const ALERT_M = 1000;
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_CAMERAS = 2500;
 const RADII = [50000, 25000, 10000];
+// Overpass mirrors, tried in turn. maps.mail.ru often queues a query for 20-40 s before it answers, and
+// overpass-api.de is not reachable from every network (Turkish mobile networks among them).
 const HOSTS = [
     { host: 'maps.mail.ru', path: '/osm/tools/overpass/api/interpreter' },
     { host: 'overpass-api.de', path: '/api/interpreter' },
+    { host: 'overpass.private.coffee', path: '/api/interpreter' },
+    { host: 'overpass.kumi.systems', path: '/api/interpreter' },
 ];
+const QUERY_S = 60;                          // Overpass's own [timeout:], the server gives up after this
+const WAIT_MS = 75 * 1000;                   // how long we wait for one answer (the queue plus the query)
+const AGAIN_MS = 15 * 1000;                  // a busy first mirror (504) is asked once more after this pause
 const UA = 'ClusterThemes/0.67.0 (iDrive 7 head-unit app; OpenStreetMap speed cameras)';
 
 function isNum(v) { return typeof v === 'number' && isFinite(v); }
@@ -59,6 +66,8 @@ function parse(body, loc) {
     let j;
     try { j = JSON.parse(Buffer.isBuffer(body) ? body.toString('utf8') : String(body || '')); } catch (e) { throw new Error('Overpass: bad JSON'); }
     if (!j || !Array.isArray(j.elements)) throw new Error('Overpass: no elements');
+    // a query the server cut short comes back as 200 with a remark and no (or only some) elements
+    if (j.remark && /runtime error|timed out|out of memory/i.test(String(j.remark))) throw new Error('Overpass: ' + String(j.remark).slice(0, 100));
     const out = [];
     j.elements.forEach((e) => {
         if (!e || e.type !== 'node' || !isNum(e.lat) || !isNum(e.lon)) return;
@@ -91,6 +100,7 @@ class Cameras {
         this.enabled = true;
         this.started = false;
         this.timer = null;
+        this.failAt = 0;
         this.status = 'waiting';
     }
 
@@ -152,23 +162,40 @@ class Cameras {
         const now = Date.now();
         const moved = this.center ? distance(this.center.lat, this.center.lon, loc.lat, loc.lon) : Infinity;
         const due = !this.list.length || now - this.at >= EVERY_MS || (moved > MOVE_KM * 1000 && now - this.at >= MOVE_MS);
-        if (!due) { this.status = this.online() ? 'ready' : 'offline'; return; }
-        if (!this.online()) { this.status = this.list.length ? 'offline' : 'offline'; this.error = 'no internet'; return; }
+        if (!due) { this.status = this.list.length ? 'ready' : this.status; return; }
+        // after a failed fetch, wait RETRY_MS before asking the mirrors again (not on every position update)
+        if (this.failAt && now - this.failAt < RETRY_MS) return;
+        // no hard "online" gate: like the covers and lyrics, just try (the lease may sit where we do not look)
         this.fetch(loc);
     }
 
     _query(host, radius, loc) {
-        const query = '[out:json][timeout:25];node["highway"~"^(speed_camera|avg_speed_camera)$"](around:' + radius + ',' +
+        const query = '[out:json][timeout:' + QUERY_S + '];node["highway"~"^(speed_camera|avg_speed_camera)$"](around:' + radius + ',' +
             loc.lat.toFixed(7) + ',' + loc.lon.toFixed(7) + ');out body;';
         const body = 'data=' + encodeURIComponent(query);
         const url = 'https://' + host.host + host.path;
         const self = this;
         return new Promise(function (resolve, reject) {
             self.net.request(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA, Accept: 'application/json' },
-                body: body, limit: MAX_BYTES, timeout: 20000 }, function (err, r) {
-                if (err) return reject(err);
-                if (r.status !== 200) return reject(new Error('Overpass HTTP ' + r.status));
-                try { resolve({ list: parse(r.body, loc), radius: radius }); } catch (e) { reject(e); }
+                body: body, limit: MAX_BYTES, timeout: WAIT_MS }, function (err, r) {
+                if (err) {
+                    // the mirror could not be reached or did not answer: a smaller circle will not help there
+                    err.skipHost = true;
+                    err.message = host.host + ': ' + (err.message || err.code || 'could not connect');
+                    return reject(err);
+                }
+                if (r.status !== 200) {
+                    // busy or refusing (429/503/504) or broken: a smaller circle on the same mirror will not help
+                    const e = new Error(host.host + ': Overpass HTTP ' + r.status);
+                    e.skipHost = r.status !== 400;
+                    return reject(e);
+                }
+                try { resolve({ list: parse(r.body, loc), radius: radius }); } catch (e) {
+                    // not JSON at all (an HTML error page): the mirror is broken; a cut-short query: try a smaller circle
+                    e.skipHost = /bad JSON|no elements/.test(e.message);
+                    e.message = host.host + ': ' + e.message;
+                    reject(e);
+                }
             });
         });
     }
@@ -182,10 +209,19 @@ class Cameras {
         let last = null;
         const attempts = [];
         HOSTS.forEach((h) => RADII.forEach((r) => attempts.push({ host: h, radius: r })));
+        // the first mirror once more after a pause: it is the one that usually answers, when it is not busy
+        RADII.forEach((r, k) => attempts.push({ host: HOSTS[0], radius: r, wait: k === 0 ? AGAIN_MS : 0 }));
         const next = (i) => {
             if (i >= attempts.length) throw last || new Error('Overpass unavailable');
             const a = attempts[i];
-            return self._query(a.host, a.radius, loc).catch((e) => { last = e; return next(i + 1); });
+            const pause = a.wait ? new Promise((res) => { const t = setTimeout(res, a.wait); if (t.unref) t.unref(); }) : Promise.resolve();
+            return pause.then(() => self._query(a.host, a.radius, loc)).catch((e) => {
+                last = e;
+                self.log.warn('cameras: ' + String(e && e.message || e).slice(0, 160) + ' (radius ' + Math.round(a.radius / 1000) + ' km)');
+                let j = i + 1;
+                if (e && e.skipHost) while (j < attempts.length && attempts[j].host === a.host) j++;
+                return next(j);
+            });
         };
         return next(0).then((res) => {
             self.list = res.list;
@@ -193,12 +229,14 @@ class Cameras {
             self.center = { lat: loc.lat, lon: loc.lon };
             self.radius = res.radius;
             self.error = '';
+            self.failAt = 0;
             self.status = 'ready';
             self._save();
             self.log.info('cameras: ' + res.list.length + ' within ' + Math.round(res.radius / 1000) + ' km of ' + loc.lat.toFixed(3) + ',' + loc.lon.toFixed(3));
             self._notify();
         }).catch((e) => {
             self.error = String(e && e.message || e).slice(0, 160);
+            self.failAt = Date.now();
             self.status = self.list.length ? 'cached' : 'error';
             self.log.warn('cameras: ' + self.error + (self.list.length ? ' (keeping the cache)' : ''));
             self._notify();
