@@ -53,7 +53,7 @@ at once; the choices are saved, so the cluster comes back the same way after the
 
 The app keeps running in the background after the page is closed, so the cluster stays as last set.
 
-<p align="center"><img src="docs/images/page-cluster-media.png" width="900" alt="Roiteam Cluster Media centre-screen page with the main switch and the settings"><br><sub>The centre-screen page (an earlier version, with fewer switches).</sub></p>
+<p align="center"><img src="docs/images/page-cluster-media.png" width="900" alt="Roiteam Cluster Media centre-screen page with the main switch and the settings"><br><sub>The centre-screen page: the main switch, and the Lyrics, Album art, Speed camera warnings, Centre (Maps / Video) and Video corners switches, each with its live state.</sub></p>
 
 ## RideTube video in the cluster
 
@@ -175,7 +175,7 @@ On the bench, `ROI_VIDEO_MIRROR` and `ROI_VIDEO_WANT` point the video files away
 - Engine and widget reference: `shared/hud.js`; shaders: `shared/shaders.js`; colours: `shared/hud_themes.js`
 - Full notes: [docs/cluster-media.md](docs/cluster-media.md); bench: [bench/README.md](bench/README.md)
 
-The project is currently **0.3.13**.
+The project is currently **0.3.14**.
 
 ## Credits and licences
 

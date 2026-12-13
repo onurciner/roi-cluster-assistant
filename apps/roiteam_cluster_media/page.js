@@ -89,8 +89,8 @@ class Page {
         cv.text('INSTRUMENT CLUSTER', lx, y + 54, 14, C.label, { font: 'bold', spacing: 2.6, literal: true });
         cv.text('Cluster Media', lx, y + 112, 50, C.text, { font: 'bold', literal: true });
         cv.fillRect(lx, y + 132, 78, 2, on ? C.accent : A(C.accent, 0.45));
-        cv.text('Album art, synced lyrics and speed-camera alerts', lx, y + 172, 20, C.dim, { literal: true });
-        cv.text('on the right side of the cluster.', lx, y + 200, 20, C.dim, { literal: true });
+        cv.text('Album art, synced lyrics, speed-camera alerts', lx, y + 172, 20, C.dim, { literal: true });
+        cv.text('and RideTube video on the cluster.', lx, y + 200, 20, C.dim, { literal: true });
 
         this.switchCard(cv, lx, y + 232, lw, on);
         const st = this.statusLine();
@@ -185,8 +185,10 @@ class Page {
             : [[0, '#ffffff08'], [1, '#ffffff02']]);
         cv.strokeRoundRect(x, y, w, h, 18, 1, on ? A(C.accentHi, 0.42) : A(C.accent, 0.12));
         this.rowIcon(cv, key, x + 24, y + (h - 42) / 2, on);
-        cv.text(title, x + 84, y + Math.round(h / 2) - 2, 22, C.text, { font: 'bold', literal: true });
-        cv.text(fit(cv, sub.text, 15, w - 84 - 124, null), x + 84, y + Math.round(h / 2) + 26, 15, on ? (sub.color || C.on) : C.dim, { literal: true });
+        // title and line centred as a pair in the row (rows shrink when the page has more of them)
+        const ty = y + Math.round(h * 0.47), gap = h < 80 ? 23 : 30;
+        cv.text(title, x + 84, ty, 22, C.text, { font: 'bold', literal: true });
+        cv.text(fit(cv, sub.text, 15, w - 84 - 124, null), x + 84, ty + gap, 15, on ? (sub.color || C.on) : C.dim, { literal: true });
         this.toggleSwitch(cv, x + w - 24 - 84, y + (h - 44) / 2, 84, 44, on);
         cv.target(x, y, w, h, () => this.toggleSetting(key), 'set:' + key, 18);
     }
