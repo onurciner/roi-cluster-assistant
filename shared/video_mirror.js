@@ -16,6 +16,10 @@
  * Frames go at half size (SCALE) and the cluster scales them up: cluster-render's upload cap is 5500 KB/s for every
  * client together, and a whole 1088x480 frame is 783 KB.
  *
+ * A long press on BC (toggleBig) shows the picture over the whole cluster (WIN_BIG, at its aspect, centred; frames at
+ * 1/SCALE_BIG so the upload stays the same) in class "overlay", above the media widgets and BMW's gauges and under
+ * the speed-camera card; held again, back to the map window.
+ *
  * Rounded corners (RADIUS): cluster-render's video layers are plain rectangles, so the frame goes as an r8 asset (the
  * same 4:2:0 atlas, one byte a pixel) drawn by an effect layer (YUV_FS): BT.709 limited range to RGB, the corners cut
  * with an antialiased rounded rect, BMW's map showing there. Should the service refuse that pair or put it in error,
@@ -39,6 +43,10 @@ const STALE_MS = 2500;
 const SCALE = 2;                        // frames go at 1/SCALE of the shown size
 const FPS = 20;
 const WIN = { x: 416, y: 120, w: 1088, h: 480 };   // BMW's map window on the 1920x720 panel (waze.js)
+// The big picture (a long press on BC): the whole 1920x720 panel, over the gauges; frames at 1/SCALE_BIG so the
+// upload stays about the size of the map window's (a 16:9 video: 1280x720 shown from 426x240 frames)
+const WIN_BIG = { x: 0, y: 0, w: 1920, h: 720 };
+const SCALE_BIG = 3;
 const MAX_SIDE = 2048;
 const RADIUS = 16;                      // px on the panel
 
@@ -78,6 +86,7 @@ class VideoMirror {
         this.tex = 0;                    // the effect's r8 asset, 0 while none
         this.rounded = opts.rounded !== false;   // false after the service refused the rounded pair
         this.userHidden = false;         // the BC button hid the video (map shows) until pressed again
+        this.big = false;                // a long press on BC: the video fills the whole cluster until held again
         this.geo = null;                 // { sw, sh, vw, vh, x, y, w, h } of the layer
         this.head = Buffer.alloc(HEAD);
         this.src = null;                 // one I420 frame as read
@@ -128,9 +137,20 @@ class VideoMirror {
         if (this.userHidden) this._hide();
     }
 
+    /**
+     * A long press on BC: the video fills the whole cluster (over the gauges, under the speed-camera card), or goes
+     * back to the map window. Shows a hidden video too. From the next frame.
+     */
+    toggleBig() {
+        this.big = !this.big;
+        this.userHidden = false;
+        this.log.info('video mirror: BC held, video ' + (this.big ? 'over the whole cluster' : 'back in the map window'));
+        this._hide();
+    }
+
     /** For the settings page: state (off, waiting, playing, hidden), the frame size and the frames sent a second. */
     info() {
-        return { state: this.state, w: this.geo ? this.geo.sw : 0, h: this.geo ? this.geo.sh : 0, fps: this.fps, problem: this.problem };
+        return { state: this.state, big: this.big, w: this.geo ? this.geo.sw : 0, h: this.geo ? this.geo.sh : 0, fps: this.fps, problem: this.problem };
     }
 
     _warn(msg) {
@@ -143,6 +163,7 @@ class VideoMirror {
         this._hide();
         this._unwant();
         this.userHidden = false;
+        this.big = false;
         this.lastSeq = null;
         this.state = 'off';
     }
@@ -244,21 +265,28 @@ class VideoMirror {
         if (!this.ref) this.state = 'waiting';
     }
 
-    /** Fit w x h into the map window at its own aspect; the frame at 1/SCALE, width a multiple of 4, height even. */
+    /**
+     * Fit w x h into the map window (or the whole panel while big) at its own aspect; the frame at 1/SCALE (SCALE_BIG),
+     * width a multiple of 4, height even.
+     */
     _geometry(sw, sh) {
-        const k = Math.min(WIN.w / sw, WIN.h / sh);
-        const vw = Math.max(16, Math.floor(sw * k / SCALE / 4) * 4), vh = Math.max(16, Math.floor(sh * k / SCALE / 2) * 2);
-        const lw = vw * SCALE, lh = vh * SCALE;
-        return { sw: sw, sh: sh, vw: vw, vh: vh, w: lw, h: lh, x: WIN.x + Math.round((WIN.w - lw) / 2), y: WIN.y + Math.round((WIN.h - lh) / 2) };
+        const win = this.big ? WIN_BIG : WIN, sc = this.big ? SCALE_BIG : SCALE;
+        const k = Math.min(win.w / sw, win.h / sh);
+        const vw = Math.max(16, Math.floor(sw * k / sc / 4) * 4), vh = Math.max(16, Math.floor(sh * k / sc / 2) * 2);
+        const lw = vw * sc, lh = vh * sc;
+        return { sw: sw, sh: sh, vw: vw, vh: vh, w: lw, h: lh, big: this.big,
+            x: win.x + Math.round((win.w - lw) / 2), y: win.y + Math.round((win.h - lh) / 2) };
     }
 
     _show(sw, sh) {
         const c = this._client();
-        if (!this.geo || this.geo.sw !== sw || this.geo.sh !== sh) {
+        if (!this.geo || this.geo.sw !== sw || this.geo.sh !== sh || this.geo.big !== this.big) {
             this._hide();
             const g = this._geometry(sw, sh);
             this.geo = g;
-            const place = { target: 'panel', klass: 'content', z: -100, x: g.x, y: g.y, w: g.w, h: g.h };
+            // the map window: under the overlay's widgets; big: over them and the gauges (class overlay), still under
+            // the speed-camera card (class alert)
+            const place = { target: 'panel', klass: g.big ? 'overlay' : 'content', z: g.big ? 0 : -100, x: g.x, y: g.y, w: g.w, h: g.h };
             if (this.rounded) {
                 this.tex = c.asset({ target: 'panel', format: 'r8', w: g.vw, h: g.vh * 3 / 2, sampling: 'bilinear' });
                 this.ref = c.effect(Object.assign({ fs: YUV_FS }, place));
@@ -310,4 +338,4 @@ class VideoMirror {
     }
 }
 
-module.exports = { VideoMirror, PATH, WANT_PATH, WIN, STALE_MS, YUV_FS, RADIUS };
+module.exports = { VideoMirror, PATH, WANT_PATH, WIN, WIN_BIG, STALE_MS, YUV_FS, RADIUS };

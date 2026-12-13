@@ -31,23 +31,35 @@ mgu.run({
             want: () => hud.setting('hudLayout') === true && ctx.settings.get('centerVideo') === true });
         hud.videoMirror = video;
         // the BC button on the indicator stalk (de.bmw.body.Light IndicatorSteeringColumn, operationColumnStalks bit 64,
-        // as adivro-hub/Cluster-threeads reads it; listen-only): each press hides the video (the map shows) or shows it
-        // again. Subscribed only while Centre: Video is on.
-        const BC_BIT = 64;
-        let bcSub = null, bcPrev = 0;
+        // as adivro-hub/Cluster-threeads reads it; listen-only): a short press hides the video (the map shows) or shows
+        // it again, on release; held for BC_HOLD_MS the video fills the whole cluster, or goes back to the map window.
+        // Subscribed only while Centre: Video is on.
+        const BC_BIT = 64, BC_HOLD_MS = 700;
+        let bcSub = null, bcPrev = 0, bcTimer = null, bcLong = false;
+        const bcClear = () => { if (bcTimer) clearTimeout(bcTimer); bcTimer = null; };
         const bcSync = () => {
             const on = ctx.settings.get('centerVideo') === true;
             if (on && !bcSub) {
                 bcSub = Promise.resolve().then(() => ctx.signals.watch('de.bmw.body.Light', '1', {
                     IndicatorSteeringColumn: (v) => {
                         const n = Number(v && typeof v === 'object' ? v.operationColumnStalks : v) || 0, down = n & BC_BIT;
-                        if (down && !bcPrev) video.toggleHidden();
+                        if (down && !bcPrev) {
+                            bcLong = false;
+                            bcClear();
+                            bcTimer = setTimeout(() => {
+                                bcTimer = null; bcLong = true;
+                                try { video.toggleBig(); } catch (e) { ctx.log.warn('BC button: ' + e); }
+                            }, BC_HOLD_MS);
+                        } else if (!down && bcPrev) {
+                            bcClear();
+                            if (!bcLong) video.toggleHidden();
+                        }
                         bcPrev = down;
                     },
                 }, ctx.log)).catch((e) => { ctx.log.warn('BC button: ' + e); return null; });
             } else if (!on && bcSub) {
                 bcSub.then((r) => r && r.shutdown && r.shutdown()).catch(() => {});
-                bcSub = null; bcPrev = 0;
+                bcSub = null; bcPrev = 0; bcClear();
             }
         };
         ctx.settings.onChange((key) => {

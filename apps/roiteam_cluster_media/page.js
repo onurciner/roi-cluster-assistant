@@ -173,7 +173,7 @@ class Page {
         if (!v) return { text: 'Starting...' };
         if (v.problem && v.state !== 'playing') return { text: 'Video · ' + v.problem, color: C.warn };
         if (v.state === 'hidden') return { text: 'Video · hidden (BC button), the map shows', color: C.accentHi };
-        if (v.state === 'playing') return { text: 'Video · RideTube ' + v.w + 'x' + v.h + (v.fps ? ' · ' + v.fps + ' fps' : ''), color: C.on };
+        if (v.state === 'playing') return { text: 'Video · RideTube ' + v.w + 'x' + v.h + (v.big ? ' · full cluster' : '') + (v.fps ? ' · ' + v.fps + ' fps' : ''), color: C.on };
         return { text: 'Video · map until a RideTube video plays' };
     }
 

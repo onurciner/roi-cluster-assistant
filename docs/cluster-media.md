@@ -85,6 +85,9 @@ connection `<app id>_video`) reads the newest frame about 20 times a second, sca
 16 px rounded corners: cluster-render's video layers are plain rectangles, so the frame goes as an r8 asset
 (the same 4:2:0 atlas) drawn by an effect layer (`YUV_FS`: BT.709 limited range to RGB, the corners cut). If
 the service refuses that pair or puts it in error, it falls back to a plain video layer (square corners).
+A long press on BC (0.7 s, `main.js`) shows the video over the whole 1920x720 panel (`WIN_BIG`, at its aspect, frames
+at 1/3 size so the upload stays the same) in class `overlay`, above the media widgets and BMW's gauges and under the
+speed-camera card (`alert`); held again, it goes back to the map window. A short press, on release, hides or shows it.
 On the bench, `ROI_VIDEO_MIRROR` and `ROI_VIDEO_WANT` point the mirror and want files elsewhere (no /dev/shm). No new frame for 2.5 s (no video, paused, ended, or RideTube's own while-driving rule
 stopping the picture): the layer goes and the map shows. Only while Cluster Media is on.
 
@@ -129,7 +132,9 @@ Everywhere:
 
 - `radar_warning` (radar): the speed-camera card at the bottom of the map, centred just above BMW's street
   name (x 806, y 564, 300x100; the street name sits at about y 673..716), RADAR and the limit in
-  `r_label`, the distance in `radar_big` (42 px).
+  `r_label`, the distance in `radar_big` (42 px), and along the bottom a bar that fills from the warning's 1 km to
+  the camera. Above the camera's limit (the car's speed against `maxspeed`, mph converted) the card flashes: a bright
+  edge and red face for 400 ms, then the usual face with the thick edge.
 
 Widget types, colour roles and tokens are documented in the header of `shared/hud.js`;
 `shared/layouts.js` checks the layout and refuses a bad one with the reason.

@@ -322,7 +322,7 @@ const Lyrics = require('./lyrics');
 const Covers = require('./covers');
 const MediaPlayer = require('./media_player');
 const { Location } = require('./location');
-const { Cameras } = require('./cameras');
+const { Cameras, ALERT_M: CAMERA_ALERT_M } = require('./cameras');
 const Galatasaray = require('./galatasaray');
 const Screen = require('./screen');
 const badges = require('./badges');
@@ -651,6 +651,8 @@ class HudApp {
         this.needsRadar = false;          // a shown widget uses the radar warning
         this.radarAlert = null;
         this.radarKey = '';
+        this.radarBase = '';              // radarKey without the over-the-limit flash phase
+        this.radarFlash = 0;              // 0: at or under the camera's limit, 1 / 2: over it, the card's lit / dim phase
         // Dusk's Galatasaray scoreboard: the next match and its live score/minute (galatasaray.js)
         this.gs = new Galatasaray({ dataDir: ctx.dataDir }, this.log, () => this._guard('gs', () => this._gsChanged()));
         this.needsGs = false;
@@ -3059,18 +3061,42 @@ class HudApp {
         const st = this.location ? this.location.state() : null;
         const alert = this.setting('speedCameras') === false ? null : this.cameras.alert(st);
         this._radarLog(alert);
-        const key = alert ? [alert.cam.id, Math.round(alert.dist / 10), alert.cam.limit, alert.cam.type].join('|') : '';
+        const base = alert ? [alert.cam.id, Math.round(alert.dist / 10), alert.cam.limit, alert.cam.type].join('|') : '';
+        const flash = this._radarFlashOf(alert);
+        const key = base ? base + '|' + flash : '';
         if (key === this.radarKey) return;
         this.radarKey = key;
+        this.radarBase = base;
+        this.radarFlash = flash;
         this.radarAlert = alert;
         this.widgets.forEach((x) => { if (x.w.type === 'radar') this._radarPaint(x); });
+    }
+
+    /**
+     * Over the camera's limit: the car's speed (km/h, the speedometer's) above the limit (km/h; "50 mph" converted).
+     * 0 at or under it or without a limit or speed; else 1 / 2, the card's lit and dim phases, RADAR_FLASH_MS each.
+     */
+    _radarFlashOf(alert) {
+        if (!alert || !alert.cam.limit) return 0;
+        const lim = radarLimitKmh(alert.cam.limit), v = this._raw('speed');
+        if (!isNum(lim) || lim <= 0 || !isNum(v) || Math.round(v) <= lim) return 0;
+        return Math.floor(Date.now() / RADAR_FLASH_MS) % 2 ? 2 : 1;
+    }
+
+    /** Each tick while a camera is ahead: the flash phase follows the speed and the clock. */
+    _radarFlashTick() {
+        if (!this.radarAlert) return;
+        const flash = this._radarFlashOf(this.radarAlert);
+        if (flash === this.radarFlash) return;
+        this.radarFlash = flash;
+        this.radarKey = this.radarBase + '|' + flash;
     }
 
     /** Paint one radar widget: a red warning card while a camera is ahead, transparent otherwise. */
     _radarPaint(x) {
         const w = x.w;
         const buf = this.radarAlert && this.setting('speedCameras') !== false
-            ? radarBuffer(w, this.radarAlert, this.theme)
+            ? radarBuffer(w, this.radarAlert, this.theme, this.radarFlash)
             : Buffer.alloc(w.w * w.h * 4, 0);
         x.radarKey = this.radarKey;
         this._blitDiff(x, buf);
@@ -3392,7 +3418,7 @@ class HudApp {
             x.c.uniform(x.ref, 'u_shift', [shift]);
             x.c.uniform(x.ref, 'u_show', [show ? 1 : 0]);
         } else if (w.type === 'nav') this._navUpdate(x, now, force);
-        else if (w.type === 'radar') { if (x.radarKey !== this.radarKey) this._radarPaint(x); }
+        else if (w.type === 'radar') { this._radarFlashTick(); if (x.radarKey !== this.radarKey) this._radarPaint(x); }
         else if (w.type === 'garland') this._garlandTick(x, now);
         else if (w.type === 'icon' && w.showWhen) {
             // a toggleable icon (the map-off compass, the weather condition): clear or repaint it when its switch flips
@@ -3858,6 +3884,25 @@ function cutToFit(s, fits) {
     return end(t);
 }
 
+const RADAR_FLASH_MS = 400;               // over the camera's limit: the card flashes, lit and dim this long each
+const RADAR_LIT_EDGE = [255, 40, 40];
+const RADAR_LIT_FACE = [118, 8, 14, 246];
+
+/** A camera's limit ("50", "30 mph") in km/h, or null. */
+function radarLimitKmh(limit) {
+    const n = parseFloat(String(limit));
+    if (!isNum(n)) return null;
+    return /mph/i.test(String(limit)) ? n * 1.609344 : n;
+}
+
+/** A solid rectangle (straight RGBA) over the card. */
+function paintRect(buf, w, x0, y0, x1, y1, color) {
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+        const o = (y * w + x) * 4;
+        buf[o] = color[0]; buf[o + 1] = color[1]; buf[o + 2] = color[2]; buf[o + 3] = color[3] === undefined ? 255 : color[3];
+    }
+}
+
 /** "350 m", "1.0 km" for the radar card. */
 function radarDistance(m) {
     return m < 950 ? Math.max(10, Math.round(m / 10) * 10) + ' m' : (m / 1000).toFixed(1) + ' km';
@@ -3894,34 +3939,46 @@ function blendText(card, w, h, text, font, color, x, y) {
 
 /**
  * The speed-camera warning card: red panel, a red bar on the left, the title (RADAR / AVG RADAR) and the camera's limit
- * on the top row, the distance big below. Laid out from the widget's size and fonts: "titleFont" (v_label) for the title
- * and the limit, "font" (r_label) for the distance; the card's margins grow with its height.
+ * on the top row, the distance big below, and along the bottom a bar that fills as the camera nears (empty at the
+ * warning's ALERT_M, full at the camera). Laid out from the widget's size and fonts: "titleFont" (v_label) for the
+ * title and the limit, "font" (r_label) for the distance; the card's margins grow with its height.
+ * flash (hud's radarFlash): 0 as always; over the limit 1 (lit: a thick bright edge, a red face, white title and
+ * limit) and 2 (dim: the usual face with the thick edge), alternating.
  */
-function radarBuffer(w, alert, theme) {
+function radarBuffer(w, alert, theme, flash) {
     const buf = Buffer.alloc(w.w * w.h * 4, 0);
     const k = w.h / 80;                                  // 1 at the original 190x80 card
-    paintRound(buf, w.w, w.h, 0, theme.hot);
-    paintRound(buf, w.w, w.h, Math.max(2, Math.round(2 * k)), [24, 5, 7, 238]);
+    const lit = flash === 1, over = flash === 1 || flash === 2;
+    const edge = lit ? RADAR_LIT_EDGE : theme.hot;
+    paintRound(buf, w.w, w.h, 0, edge);
+    paintRound(buf, w.w, w.h, Math.max(2, Math.round((over ? 5 : 2) * k)), lit ? RADAR_LIT_FACE : [24, 5, 7, 238]);
     // a red accent bar on the left
     const barX = Math.round(6 * k), barW = Math.max(5, Math.round(5 * k)), barY = Math.round(14 * k);
     for (let y = barY; y < w.h - barY; y++) for (let x = barX; x < barX + barW; x++) {
         const o = (y * w.w + x) * 4;
-        buf[o] = theme.hot[0]; buf[o + 1] = theme.hot[1]; buf[o + 2] = theme.hot[2]; buf[o + 3] = 255;
+        buf[o] = edge[0]; buf[o + 1] = edge[1]; buf[o + 2] = edge[2]; buf[o + 3] = 255;
     }
     const titleFont = w.titleFont || 'v_label', bigFont = w.font || 'r_label';
     const left = barX + barW + Math.round(5 * k), right = Math.round(14 * k);
     const titleY = Math.round(8 * k);
     const titleH = textRaster.loadFont(titleFont).metrics.cellHeight;
     const bigH = textRaster.loadFont(bigFont).metrics.cellHeight;
-    // the distance sits in the room under the title row, centred in it
-    const bigY = titleY + titleH + Math.max(1, Math.round((w.h - titleY - titleH - bigH - titleY) / 2));
+    // the distance bar along the bottom
+    const pH = Math.max(4, Math.round(4 * k)), pY = w.h - Math.round(9 * k) - pH, pX1 = w.w - right;
+    const fill = Math.max(0, Math.min(1, 1 - alert.dist / CAMERA_ALERT_M));
+    paintRect(buf, w.w, left, pY, pX1, pY + pH, lit ? [70, 10, 14] : [62, 22, 25]);
+    const fx = left + Math.round((pX1 - left) * fill);
+    if (fx > left) paintRect(buf, w.w, left, pY, fx, pY + pH, lit ? theme.fg : theme.hot);
+    // the distance sits in the room between the title row and the bar, centred in it
+    const bigY = titleY + titleH + Math.max(0, Math.round((pY - titleY - titleH - bigH) / 2));
     const title = alert.cam.type === 'average' ? 'AVG RADAR' : 'RADAR';
-    blendText(buf, w.w, w.h, title, titleFont, theme.hot, left, titleY);
+    const label = lit ? theme.fg : theme.hot;
+    blendText(buf, w.w, w.h, title, titleFont, label, left, titleY);
     blendText(buf, w.w, w.h, radarDistance(alert.dist), bigFont, theme.fg, left, bigY);
     if (alert.cam.limit) {
         const text = 'LIMIT ' + String(alert.cam.limit).toUpperCase();
         const tw = textRaster.measure(text, titleFont);
-        blendText(buf, w.w, w.h, text, titleFont, theme.hot, Math.max(left, w.w - right - tw), titleY + Math.round(2 * k));
+        blendText(buf, w.w, w.h, text, titleFont, label, Math.max(left, w.w - right - tw), titleY + Math.round(2 * k));
     }
     return buf;
 }
