@@ -93,7 +93,8 @@
       "color": "dim",
       "align": "center",
       "ellipsis": true,
-      "showWhen": "!media"
+      "showWhen": "!media",
+      "toggle": "!lyrics"
     },
     {
       "id": "no_media_sub",
@@ -109,7 +110,8 @@
       "color": "dim",
       "align": "center",
       "ellipsis": true,
-      "showWhen": "!media"
+      "showWhen": "!media",
+      "toggle": "!lyrics"
     },
     {
       "id": "progress",
@@ -350,6 +352,42 @@
       "shadow": 0.6,
       "showWhen": "!lyrics",
       "toggle": "lyrics"
+    },
+    {
+      "id": "no_media_center",
+      "type": "text",
+      "class": "content",
+      "z": 5,
+      "x": 1460,
+      "y": 334,
+      "w": 260,
+      "h": 30,
+      "text": "{{mediaHeadline}}",
+      "font": "r_label",
+      "color": "dim",
+      "align": "center",
+      "ellipsis": true,
+      "showWhen": "!media",
+      "toggle": "lyrics",
+      "shadow": 0.6
+    },
+    {
+      "id": "no_media_sub_center",
+      "type": "text",
+      "class": "content",
+      "z": 5,
+      "x": 1460,
+      "y": 364,
+      "w": 260,
+      "h": 24,
+      "text": "{{mediaSubline}}",
+      "font": "v_label",
+      "color": "dim",
+      "align": "center",
+      "ellipsis": true,
+      "showWhen": "!media",
+      "toggle": "lyrics",
+      "shadow": 0.6
     },
     {
       "id": "lyric_status",
