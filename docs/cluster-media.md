@@ -74,6 +74,17 @@ The kit saves the value in `<data>/settings.json` and hands it to the engine, wh
 Where the kit runs the screen (mgu-render), the separate Settings tab is left out: the page has every
 switch. On the HMI's standard layout the Settings button remains as the fallback for touchless units.
 
+### Centre: Maps or Video
+
+The fourth switch, `centerVideo` (off = Maps), shows the video playing in RideTube in BMW's map window
+(1088x480 at 416,120). It needs the RideTube fork `onurciner/ridetube-c` (service 0.5.14+): its video decoder
+copies every frame it shows to `/dev/shm/mgu-video-ridetube-mirror`, an MGVF file readable by other apps
+(the renderer's own file stays 0600). `shared/video_mirror.js` (started from `main.js`, its own cluster-render
+connection `<app id>_video`) reads the newest frame about 20 times a second, scales it to half size
+(cluster-render's upload cap is 5500 KB/s for everyone) and sends it as a video layer, centred at the
+picture's aspect. No new frame for 2.5 s (no video, paused, ended, or RideTube's own while-driving rule
+stopping the picture): the layer goes and the map shows. Only while Cluster Media is on.
+
 ## The layout
 
 `apps/roiteam_cluster_media/hud/layouts/media.json` (`schemaVersion: 2`) is the only layout. It is an

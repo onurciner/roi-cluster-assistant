@@ -682,6 +682,8 @@ class HudApp {
                 this.cameras.setEnabled(this.setting('speedCameras') !== false);
                 this._radarWant();
                 this._radarChanged();
+            } else if (key === 'centerVideo') {
+                // the video mirror (video_mirror.js, main.js) has its own layer: nothing of the layout changes
             } else if (key !== 'demo') this._rebuild(); else { this._status(); this._weatherChanged(); }
         });
     }

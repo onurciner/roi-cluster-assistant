@@ -127,12 +127,14 @@ class Page {
     /** The right-hand panel: the media switches from Settings, applied at once. */
     settingsPanel(cv, x, y, w, h) {
         label(cv, x, y - 12, 'SETTINGS');
-        const rh = 88, gap = 8;
+        const gap = 8;
         const rows = [
             ['lyrics', 'Lyrics', this.get('lyrics') ? 'Synced lyrics · blurred cover' : 'Off · cover, title and artist'],
             ['coverArt', 'Album art', this.get('coverArt') ? 'Covers shown · car cover first' : 'Covers hidden'],
             ['speedCameras', 'Speed camera warnings', this.get('speedCameras') ? this.radarLine() : { text: 'Off · no camera alerts' }],
+            ['centerVideo', this.get('centerVideo') ? 'Centre: Video' : 'Centre: Maps', this.get('centerVideo') ? this.videoLine() : { text: "Maps · BMW's map, as always" }],
         ];
+        const rh = Math.min(88, Math.floor((h - 10 - gap * (rows.length - 1)) / rows.length));
         rows.forEach((r, i) => this.settingRow(cv, x, y + 10 + i * (rh + gap), w, rh, r[0], r[1], r[2]));
         const fy = y + 10 + rows.length * rh + (rows.length - 1) * gap + 24;
         if (fy < y + h - 12) {
@@ -163,6 +165,16 @@ class Page {
         return { text: [gps, list, tail].filter(Boolean).join(' · '), color: r.alert ? C.warn : ok ? C.on : C.warn };
     }
 
+    /** The centre video's live state: playing (size, frames a second) or waiting for RideTube, the map showing. */
+    videoLine() {
+        const v = this.hud.videoMirror ? this.hud.videoMirror.info() : null;
+        if (!this.isOn()) return { text: 'Runs while Cluster Media is on' };
+        if (!v) return { text: 'Starting...' };
+        if (v.problem && v.state !== 'playing') return { text: 'Video · ' + v.problem, color: C.warn };
+        if (v.state === 'playing') return { text: 'Video · RideTube ' + v.w + 'x' + v.h + (v.fps ? ' · ' + v.fps + ' fps' : ''), color: C.on };
+        return { text: 'Video · map until a RideTube video plays' };
+    }
+
     settingRow(cv, x, y, w, h, key, title, sub) {
         if (typeof sub === 'string') sub = { text: sub };
         const on = this.get(key);
@@ -171,8 +183,8 @@ class Page {
             : [[0, '#ffffff08'], [1, '#ffffff02']]);
         cv.strokeRoundRect(x, y, w, h, 18, 1, on ? A(C.accentHi, 0.42) : A(C.accent, 0.12));
         this.rowIcon(cv, key, x + 24, y + (h - 42) / 2, on);
-        cv.text(title, x + 84, y + 46, 22, C.text, { font: 'bold', literal: true });
-        cv.text(fit(cv, sub.text, 15, w - 84 - 124, null), x + 84, y + 76, 15, on ? (sub.color || C.on) : C.dim, { literal: true });
+        cv.text(title, x + 84, y + Math.round(h / 2) - 2, 22, C.text, { font: 'bold', literal: true });
+        cv.text(fit(cv, sub.text, 15, w - 84 - 124, null), x + 84, y + Math.round(h / 2) + 26, 15, on ? (sub.color || C.on) : C.dim, { literal: true });
         this.toggleSwitch(cv, x + w - 24 - 84, y + (h - 44) / 2, 84, 44, on);
         cv.target(x, y, w, h, () => this.toggleSetting(key), 'set:' + key, 18);
     }
@@ -193,6 +205,9 @@ class Page {
         if (key === 'coverArt') {
             cv.roundRect(x + 9, y + 9, 24, 24, 6, c);
             cv.quad([[x + 17, y + 14], [x + 17, y + 28], [x + 28, y + 21], [x + 28, y + 21]], C.bg);
+        } else if (key === 'centerVideo') {
+            cv.strokeRoundRect(x + 7, y + 11, 28, 20, 4, 2, c);
+            cv.quad([[x + 18, y + 16], [x + 18, y + 26], [x + 26, y + 21], [x + 26, y + 21]], c);
         } else if (key === 'lyrics') {
             cv.line(x + 11, y + 14, x + 31, y + 14, 2.2, c);
             cv.line(x + 11, y + 21, x + 27, y + 21, 2.2, c);

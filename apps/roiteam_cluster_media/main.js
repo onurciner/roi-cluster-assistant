@@ -11,6 +11,7 @@
 const mgu = require('./kit/mgu');
 const HudApp = require('./hud');
 const Page = require('./page');
+const { VideoMirror } = require('./video_mirror');
 
 mgu.run({
     start(ctx) {
@@ -23,10 +24,20 @@ mgu.run({
             return;
         }
         hud.start();
+        // "centerVideo": RideTube's video (the onurciner/ridetube-c fork's frame mirror) in the cluster's map window
+        // while one plays; otherwise, and with the setting off, BMW's map as always
+        const video = new VideoMirror({ log: ctx.log, socketPath: hud.socketPath, app: ctx.spec.id,
+            want: () => hud.setting('hudLayout') === true && ctx.settings.get('centerVideo') === true });
+        hud.videoMirror = video;
+        ctx.settings.onChange((key) => { if (key === 'centerVideo' || key === 'hudLayout') video.check(); });
+        video.start();
         // The page carries every switch. Where the kit runs the screen (mgu-render), the Settings tab is
         // redundant and left out; on the HMI's standard layout it stays as the fallback for touchless units.
         ctx.hideButton('BTN_SETTINGS');
         new Page(ctx, hud, { title: ctx.spec.title, what: 'cluster' }).start();
-        process.on('exit', () => { try { hud.stop(); } catch (e) { /* exiting anyway */ } });
+        process.on('exit', () => {
+            try { video.stop(); } catch (e) { /* exiting anyway */ }
+            try { hud.stop(); } catch (e) { /* exiting anyway */ }
+        });
     },
 });
