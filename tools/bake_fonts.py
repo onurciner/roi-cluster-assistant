@@ -41,6 +41,8 @@ CLUSTER_FONTS = [
     ('lyric_now2', 'BarlowSemiCondensed-SemiBold.ttf', 23, ''.join(chr(i) for i in range(32, 127))),
     # the speed-camera card's distance ("450 m", "1.2 km"), big enough to read at a glance
     ('radar_big', 'BarlowSemiCondensed-SemiBold.ttf', 42, DIGITS + ' .km'),
+    # the speed-camera card's limit sign ("50", "120"), condensed to fit three digits in the sign's white face
+    ('radar_sign', 'BarlowCondensed-Bold.ttf', 32, DIGITS),
     ('lyric_mid', 'BarlowSemiCondensed-Medium.ttf', 20, ''.join(chr(i) for i in range(32, 127))),
 ]
 FONTS = {'roiteam_cluster_media': CLUSTER_FONTS}

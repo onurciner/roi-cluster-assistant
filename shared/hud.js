@@ -3895,14 +3895,6 @@ function radarLimitKmh(limit) {
     return /mph/i.test(String(limit)) ? n * 1.609344 : n;
 }
 
-/** A solid rectangle (straight RGBA) over the card. */
-function paintRect(buf, w, x0, y0, x1, y1, color) {
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-        const o = (y * w + x) * 4;
-        buf[o] = color[0]; buf[o + 1] = color[1]; buf[o + 2] = color[2]; buf[o + 3] = color[3] === undefined ? 255 : color[3];
-    }
-}
-
 /** "350 m", "1.0 km" for the radar card. */
 function radarDistance(m) {
     return m < 950 ? Math.max(10, Math.round(m / 10) * 10) + ' m' : (m / 1000).toFixed(1) + ' km';
@@ -3937,49 +3929,77 @@ function blendText(card, w, h, text, font, color, x, y) {
     }
 }
 
+/** A disc (straight RGBA, antialiased edge) blended over the card. */
+function paintDisc(buf, w, h, cx, cy, r, color) {
+    const x0 = Math.max(0, Math.floor(cx - r - 1)), x1 = Math.min(w - 1, Math.ceil(cx + r + 1));
+    const y0 = Math.max(0, Math.floor(cy - r - 1)), y1 = Math.min(h - 1, Math.ceil(cy + r + 1));
+    const ca = (color[3] === undefined ? 255 : color[3]) / 255;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const d = Math.sqrt((x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - cy) * (y + 0.5 - cy));
+        const sa = Math.max(0, Math.min(1, r - d + 0.5)) * ca;
+        if (!sa) continue;
+        const o = (y * w + x) * 4, da = buf[o + 3] / 255, oa = sa + da * (1 - sa);
+        for (let c = 0; c < 3; c++) buf[o + c] = Math.round((color[c] * sa + buf[o + c] * da * (1 - sa)) / oa);
+        buf[o + 3] = Math.round(oa * 255);
+    }
+}
+
+/** A bar with round ends, blended over the card. */
+function paintPill(buf, w, h, x0, y, x1, th, color) {
+    const r = th / 2;
+    if (x1 - x0 < th) { paintDisc(buf, w, h, (x0 + x1) / 2, y + r, Math.max(0.5, (x1 - x0) / 2), color); return; }
+    for (let x = x0 + r; x <= x1 - r; x += 0.5) paintDisc(buf, w, h, x, y + r, r, color);
+}
+
 /**
- * The speed-camera warning card: red panel, a red bar on the left, the title (RADAR / AVG RADAR) and the camera's limit
- * on the top row, the distance big below, and along the bottom a bar that fills as the camera nears (empty at the
- * warning's ALERT_M, full at the camera). Laid out from the widget's size and fonts: "titleFont" (v_label) for the
- * title and the limit, "font" (r_label) for the distance; the card's margins grow with its height.
- * flash (hud's radarFlash): 0 as always; over the limit 1 (lit: a thick bright edge, a red face, white title and
- * limit) and 2 (dim: the usual face with the thick edge), alternating.
+ * The speed-camera warning card: a dark card with a red edge; on the left the camera's limit as a road sign (white disc,
+ * red ring, the number in black; a "!" without a limit); on the right the title (SPEED CAMERA / AVG SPEED CAMERA), the
+ * distance big, and a bar that fills as the camera nears (empty at the warning's ALERT_M, full at the camera). Laid out
+ * from the widget's size and fonts: "titleFont" for the title, "font" for the distance, "signFont" (radar_sign) for the
+ * sign's number.
+ * flash (hud's radarFlash): 0 as always; over the limit 1 (lit: a bright thick edge, a red face, white title and bar)
+ * and 2 (dim: the usual face with the thick edge), alternating.
  */
 function radarBuffer(w, alert, theme, flash) {
     const buf = Buffer.alloc(w.w * w.h * 4, 0);
     const k = w.h / 80;                                  // 1 at the original 190x80 card
     const lit = flash === 1, over = flash === 1 || flash === 2;
-    const edge = lit ? RADAR_LIT_EDGE : theme.hot;
-    paintRound(buf, w.w, w.h, 0, edge);
-    paintRound(buf, w.w, w.h, Math.max(2, Math.round((over ? 5 : 2) * k)), lit ? RADAR_LIT_FACE : [24, 5, 7, 238]);
-    // a red accent bar on the left
-    const barX = Math.round(6 * k), barW = Math.max(5, Math.round(5 * k)), barY = Math.round(14 * k);
-    for (let y = barY; y < w.h - barY; y++) for (let x = barX; x < barX + barW; x++) {
-        const o = (y * w.w + x) * 4;
-        buf[o] = edge[0]; buf[o + 1] = edge[1]; buf[o + 2] = edge[2]; buf[o + 3] = 255;
-    }
+    paintRound(buf, w.w, w.h, 0, lit ? RADAR_LIT_EDGE : over ? theme.hot : [150, 28, 34]);
+    paintRound(buf, w.w, w.h, Math.max(2, Math.round((over ? 4 : 2) * k)), lit ? RADAR_LIT_FACE : [16, 8, 10, 236]);
     const titleFont = w.titleFont || 'v_label', bigFont = w.font || 'r_label';
-    const left = barX + barW + Math.round(5 * k), right = Math.round(14 * k);
+    // the sign: white rim, red ring, white face, the limit in black
+    const pad = Math.round(10 * k), R = w.h / 2 - pad, cx = pad + R, cy = w.h / 2;
+    paintDisc(buf, w.w, w.h, cx, cy, R, [255, 255, 255]);
+    paintDisc(buf, w.w, w.h, cx, cy, R - Math.max(1.5, 1.6 * k), [226, 30, 36]);
+    paintDisc(buf, w.w, w.h, cx, cy, R * 0.74, [255, 255, 255]);
+    const lim = alert.cam.limit ? String(alert.cam.limit).replace(/\s*mph/i, '') : '';
+    if (lim) {
+        const signFont = w.signFont || 'radar_sign';
+        const numH = textRaster.loadFont(signFont).metrics.cellHeight;
+        const nw = textRaster.measure(lim, signFont);
+        blendText(buf, w.w, w.h, lim, signFont, [12, 12, 14, 255], Math.round(cx - nw / 2), Math.round(cy - numH / 2));
+    } else {
+        // no limit known: a camera in the sign (body, lens)
+        const bw = R * 0.82, bh = R * 0.5, dark = [12, 12, 14, 255];
+        paintPill(buf, w.w, w.h, cx - bw / 2, cy - bh / 2 + R * 0.06, cx + bw / 2, bh, dark);
+        paintPill(buf, w.w, w.h, cx - bw * 0.3, cy - bh / 2 - R * 0.1, cx - bw * 0.02, R * 0.2, dark);
+        paintDisc(buf, w.w, w.h, cx, cy + R * 0.06, bh * 0.32, [255, 255, 255, 255]);
+        paintDisc(buf, w.w, w.h, cx, cy + R * 0.06, bh * 0.18, dark);
+    }
+    // the right-hand column
+    const left = Math.round(cx + R + 12 * k), right = w.w - Math.round(12 * k);
     const titleY = Math.round(8 * k);
     const titleH = textRaster.loadFont(titleFont).metrics.cellHeight;
     const bigH = textRaster.loadFont(bigFont).metrics.cellHeight;
-    // the distance bar along the bottom
-    const pH = Math.max(4, Math.round(4 * k)), pY = w.h - Math.round(9 * k) - pH, pX1 = w.w - right;
+    const pH = Math.max(4, Math.round(4 * k)), pY = w.h - Math.round(11 * k) - pH;
     const fill = Math.max(0, Math.min(1, 1 - alert.dist / CAMERA_ALERT_M));
-    paintRect(buf, w.w, left, pY, pX1, pY + pH, lit ? [70, 10, 14] : [62, 22, 25]);
-    const fx = left + Math.round((pX1 - left) * fill);
-    if (fx > left) paintRect(buf, w.w, left, pY, fx, pY + pH, lit ? theme.fg : theme.hot);
-    // the distance sits in the room between the title row and the bar, centred in it
+    paintPill(buf, w.w, w.h, left, pY, right, pH, lit ? [255, 255, 255, 60] : [255, 255, 255, 34]);
+    if (fill > 0) paintPill(buf, w.w, w.h, left, pY, left + (right - left) * fill, pH, lit ? theme.fg : theme.hot);
     const bigY = titleY + titleH + Math.max(0, Math.round((pY - titleY - titleH - bigH) / 2));
-    const title = alert.cam.type === 'average' ? 'AVG RADAR' : 'RADAR';
-    const label = lit ? theme.fg : theme.hot;
-    blendText(buf, w.w, w.h, title, titleFont, label, left, titleY);
+    let title = alert.cam.type === 'average' ? 'AVG SPEED CAMERA' : 'SPEED CAMERA';
+    if (textRaster.measure(title, titleFont) > right - left) title = alert.cam.type === 'average' ? 'AVG CAMERA' : 'CAMERA';
+    blendText(buf, w.w, w.h, title, titleFont, lit ? theme.fg : theme.hot, left, titleY);
     blendText(buf, w.w, w.h, radarDistance(alert.dist), bigFont, theme.fg, left, bigY);
-    if (alert.cam.limit) {
-        const text = 'LIMIT ' + String(alert.cam.limit).toUpperCase();
-        const tw = textRaster.measure(text, titleFont);
-        blendText(buf, w.w, w.h, text, titleFont, label, Math.max(left, w.w - right - tw), titleY + Math.round(2 * k));
-    }
     return buf;
 }
 

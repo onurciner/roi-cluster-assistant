@@ -131,8 +131,9 @@ panel's edges, the rev numbers 4 / 3 / 2, the "1/min x1000" label and the rev ne
 Everywhere:
 
 - `radar_warning` (radar): the speed-camera card at the bottom of the map, centred just above BMW's street
-  name (x 806, y 564, 300x100; the street name sits at about y 673..716), RADAR and the limit in
-  `r_label`, the distance in `radar_big` (42 px), and along the bottom a bar that fills from the warning's 1 km to
+  name (x 806, y 564, 300x100; the street name sits at about y 673..716): on the left the limit as a road sign
+  (`radar_sign`, 32 px Barlow Condensed Bold; a camera without a limit), SPEED CAMERA in `r_label`, the distance in
+  `radar_big` (42 px), and along the bottom a bar that fills from the warning's 1 km to
   the camera. Above the camera's limit (the car's speed against `maxspeed`, mph converted) the card flashes: a bright
   edge and red face for 400 ms, then the usual face with the thick edge.
 
