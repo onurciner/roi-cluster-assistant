@@ -390,24 +390,6 @@
       "shadow": 0.6
     },
     {
-      "id": "lyric_status",
-      "type": "text",
-      "class": "content",
-      "z": 5,
-      "x": 1460,
-      "y": 396,
-      "w": 260,
-      "h": 24,
-      "text": "{{lyricNow}}",
-      "font": "lyric_mid",
-      "color": "lyricFar",
-      "align": "center",
-      "ellipsis": true,
-      "shadow": 0.6,
-      "showWhen": "!lyrics",
-      "toggle": "lyrics"
-    },
-    {
       "id": "lyric_prev",
       "type": "text",
       "class": "content",
