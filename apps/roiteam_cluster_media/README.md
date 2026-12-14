@@ -37,7 +37,7 @@ cluster.
   stalk hides the video (the map shows) and shows it again; held, the video fills the whole cluster, edge to edge.
 - **Speed-camera warning.** A fixed camera from OpenStreetMap within 1 km ahead shows a red card at the
   bottom of the map, just above BMW's street name, with a bar that fills as the camera nears; it flashes while
-  you are above the camera's limit, then disappears after it is passed. Needs a GPS fix and internet for fresh
+  you are above the camera's limit; once past, it shows the speed you passed it at for 3 s (green or red). Needs a GPS fix and internet for fresh
   camera data; the last answer is cached.
 - **Nothing else.** There is no full-screen background. BMW's own cluster is the backdrop; only the
   tachometer's inner area (and, with Centre: Video, the map window while a video plays) is covered.

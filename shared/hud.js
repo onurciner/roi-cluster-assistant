@@ -323,6 +323,7 @@ const Covers = require('./covers');
 const MediaPlayer = require('./media_player');
 const { Location } = require('./location');
 const { Cameras, ALERT_M: CAMERA_ALERT_M } = require('./cameras');
+const { Volume } = require('./volume');
 const Galatasaray = require('./galatasaray');
 const Screen = require('./screen');
 const badges = require('./badges');
@@ -348,7 +349,7 @@ const CLAIM_MS = 1000;
 
 const BOOST_SCALE = { factor: 0.01, offset: 0, invalid: 255 }; // see header comment
 // the widget types drawn as pixels (image layers, packed into sheets unless "own": true); the rest are shaders
-const IMAGE_TYPES = { text: true, scale: true, stripe: true, badge: true, gridlabels: true, icon: true, teamlogo: true, swatchimg: true, nav: true, garland: true, radar: true };
+const IMAGE_TYPES = { text: true, scale: true, stripe: true, badge: true, gridlabels: true, icon: true, teamlogo: true, swatchimg: true, nav: true, garland: true, radar: true, volume: true };
 const STATUS_ASK_MS = 2000;      // after a rebuild: ask cluster-render for its own status text
 // an image layer is "stalled" until its first pixels reach cluster-render, which after a rebuild takes a second or two
 // through the upload budget: normal. Only one still stalled this long is logged as a problem (and its recovery)
@@ -358,6 +359,8 @@ const MAX_CONN = 4;              // connections a layout may ask for ("conn"): 3
 const PIXEL_BYTES = 16 * 1024 * 1024;   // cluster-render's pixel memory for every app's images together (CompositorLimits.pixel_bytes)
 const SHEET_AREA_FRAC = 4;       // the first sheet size limit: 1/4 of the target area (see the header)
 const TICK_MS = 50;              // 20 Hz: shift bar and gauges
+const COVER_POP_MS = 520;          // a new album cover grows into place this long (coverart's u_pop)
+const COVER_POP_FROM = 0.72;
 const TEXT_MS = 200;             // text re-draws at most 5 times a second (what BMW's own readouts do)
 const TARGET_SIZES = { hud: [800, 480], panel: [1920, 720] };
 const MODE_KEY = { comfort: 'inComfort', sport: 'inSport', eco: 'inEco' };
@@ -653,6 +656,13 @@ class HudApp {
         this.radarKey = '';
         this.radarBase = '';              // radarKey without the over-the-limit flash phase
         this.radarFlash = 0;              // 0: at or under the camera's limit, 1 / 2: over it, the card's lit / dim phase
+        this.radarTrack = null;           // the camera warned about: { id, limit, minDist, speed (km/h at minDist) }
+        this.radarPass = null;            // just passed one: { speed, limit, until }, the card shows it RADAR_PASS_MS
+        // the car's audio volume (volume.js): a card for VOL_SHOW_MS after each change, while a volume widget is shown
+        this.volume = new Volume(ctx.signals, this.log, (st) => this._guard('volume', () => this._volumeChanged(st)));
+        this.needsVolume = false;
+        this.volState = null;             // { v, max, muted, dir, until } while the card shows
+        this.volKey = '';
         // Dusk's Galatasaray scoreboard: the next match and its live score/minute (galatasaray.js)
         this.gs = new Galatasaray({ dataDir: ctx.dataDir }, this.log, () => this._guard('gs', () => this._gsChanged()));
         this.needsGs = false;
@@ -2099,6 +2109,9 @@ class HudApp {
         // fixed speed cameras: only while the shown layout has a radar warning widget
         this.needsRadar = shown.some((w) => w.type === 'radar');
         this._radarWant();
+        // the volume card: the audio manager is listened to from the first layout that has one on
+        this.needsVolume = shown.some((w) => w.type === 'volume');
+        if (this.needsVolume && this.started && this.activeName !== 'off') this.volume.start();
         // the Galatasaray scoreboard is only fetched while Dusk shows its {{gs...}} texts
         this.needsGs = shown.some((w) => typeof w.text === 'string' && /\{\{gs(Home|Away|Score|Info)\}\}/.test(w.text));
         this._gsWant();
@@ -2351,6 +2364,7 @@ class HudApp {
             x.px = buf;
         }
         else if (w.type === 'radar') this._radarPaint(x);
+        else if (w.type === 'volume') this._volumePaint(x);
         else if (w.type === 'sdash') {
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_geo', w.geo);
@@ -2575,6 +2589,8 @@ class HudApp {
             c.uniform(ref, 'u_has', [this.covers && this.covers.rgba() ? 1 : 0]);
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_radius', [isNum(w.radius) && w.radius > 0 ? Math.min(w.radius, Math.min(w.w, w.h) / 2) : 0]);
+            c.uniform(ref, 'u_pop', [1, 1]);
+            x.pop = 1;
             const cover = this._coverAsset(x.ci);
             if (cover) c.bind(ref, 'u_cover', cover);
         } else if (w.type === 'weathersky') {
@@ -3016,7 +3032,7 @@ class HudApp {
         } else {
             if (this.location.started) this.location.stop();
             if (this.cameras.started) this.cameras.stop();
-            this.radarAlert = null; this.radarKey = '';
+            this.radarAlert = null; this.radarKey = ''; this.radarBase = ''; this.radarTrack = null; this.radarPass = null;
             this.widgets.forEach((x) => { if (x.w.type === 'radar') this._radarPaint(x); });
         }
     }
@@ -3061,15 +3077,40 @@ class HudApp {
         const st = this.location ? this.location.state() : null;
         const alert = this.setting('speedCameras') === false ? null : this.cameras.alert(st);
         this._radarLog(alert);
-        const base = alert ? [alert.cam.id, Math.round(alert.dist / 10), alert.cam.limit, alert.cam.type].join('|') : '';
-        const flash = this._radarFlashOf(alert);
-        const key = base ? base + '|' + flash : '';
-        if (key === this.radarKey) return;
-        this.radarKey = key;
-        this.radarBase = base;
-        this.radarFlash = flash;
+        this._radarTrackTo(alert);
         this.radarAlert = alert;
-        this.widgets.forEach((x) => { if (x.w.type === 'radar') this._radarPaint(x); });
+        this.radarBase = alert ? [alert.cam.id, Math.round(alert.dist / 10), alert.cam.limit, alert.cam.type].join('|') : '';
+        if (this._radarRekey()) this.widgets.forEach((x) => { if (x.w.type === 'radar') this._radarPaint(x); });
+    }
+
+    /**
+     * Follow the camera warned about: the car's speed where it came nearest. When its warning ends (passed, or another
+     * camera took over) within RADAR_PASS_M of it, the card shows that speed against its limit for RADAR_PASS_MS.
+     */
+    _radarTrackTo(alert) {
+        const t = this.radarTrack;
+        if (alert && t && t.id === alert.cam.id) {
+            if (alert.dist <= t.minDist) { t.minDist = alert.dist; t.speed = this._raw('speed'); }
+            return;
+        }
+        if (t && t.minDist <= RADAR_PASS_M && isNum(t.speed)) {
+            this.radarPass = { speed: Math.round(t.speed), limit: t.limit, until: Date.now() + RADAR_PASS_MS };
+            this.log.info('radar: passed a camera at ' + this.radarPass.speed + ' km/h' + (t.limit ? ', limit ' + t.limit : ''));
+        }
+        this.radarTrack = alert ? { id: alert.cam.id, limit: alert.cam.limit, minDist: alert.dist, speed: this._raw('speed') } : null;
+    }
+
+    /**
+     * radarKey from the warning (radarBase), its over-the-limit flash phase and the pass card (dropped once over or when
+     * a new warning comes). Each tick and on each change; true when it changed.
+     */
+    _radarRekey() {
+        if (this.radarPass && (this.radarAlert || Date.now() > this.radarPass.until)) this.radarPass = null;
+        this.radarFlash = this._radarFlashOf(this.radarAlert);
+        const key = this.radarAlert ? this.radarBase + '|' + this.radarFlash : this.radarPass ? 'pass|' + this.radarPass.speed : '';
+        if (key === this.radarKey) return false;
+        this.radarKey = key;
+        return true;
     }
 
     /**
@@ -3083,23 +3124,34 @@ class HudApp {
         return Math.floor(Date.now() / RADAR_FLASH_MS) % 2 ? 2 : 1;
     }
 
-    /** Each tick while a camera is ahead: the flash phase follows the speed and the clock. */
-    _radarFlashTick() {
-        if (!this.radarAlert) return;
-        const flash = this._radarFlashOf(this.radarAlert);
-        if (flash === this.radarFlash) return;
-        this.radarFlash = flash;
-        this.radarKey = this.radarBase + '|' + flash;
-    }
-
     /** Paint one radar widget: a red warning card while a camera is ahead, transparent otherwise. */
     _radarPaint(x) {
         const w = x.w;
-        const buf = this.radarAlert && this.setting('speedCameras') !== false
-            ? radarBuffer(w, this.radarAlert, this.theme, this.radarFlash)
-            : Buffer.alloc(w.w * w.h * 4, 0);
+        const on = this.setting('speedCameras') !== false;
+        const buf = on && this.radarAlert ? radarBuffer(w, this.radarAlert, this.theme, this.radarFlash)
+            : on && this.radarPass ? radarPassBuffer(w, this.radarPass, this.theme)
+                : Buffer.alloc(w.w * w.h * 4, 0);
         x.radarKey = this.radarKey;
         this._blitDiff(x, buf);
+    }
+
+    /** The audio volume changed (volume.js): show the card for VOL_SHOW_MS (while a volume widget is on). */
+    _volumeChanged(st) {
+        if (!this.needsVolume || this.activeName === 'off') return;
+        this.volState = { v: st.v, max: st.max, muted: st.muted, dir: st.dir, until: Date.now() + VOL_SHOW_MS };
+        this.volKey = [st.v, st.max, st.muted ? 1 : 0].join('|');
+        this.widgets.forEach((x) => { if (x.w.type === 'volume') this._volumePaint(x); });
+    }
+
+    _volumeTick(now) {
+        if (this.volState && now > this.volState.until) { this.volState = null; this.volKey = ''; }
+    }
+
+    /** Paint one volume widget: the card while the volume just changed, transparent otherwise. */
+    _volumePaint(x) {
+        const w = x.w;
+        x.volKey = this.volKey;
+        this._blitDiff(x, this.volState ? volumeBuffer(w, this.volState, this.theme) : Buffer.alloc(w.w * w.h * 4, 0));
     }
 
     /** BMW MediaPlayer's metadata when it names the song HmiMediaState shows (CarPlay first, then newest). */
@@ -3158,12 +3210,28 @@ class HudApp {
     _coversChanged() {
         if (!this.covers) return;
         const buf = this._coverPixels(), has = this.covers.rgba() ? 1 : 0;
+        if (has) this.coverPopAt = Date.now();   // the sharp covers grow into place (_coverPop)
         this.coverTex.forEach((a) => {
             try { a.c.pixels(a.ref, null, buf); } catch (e) { /* the connection went away */ }
         });
         this.widgets.forEach((x) => {
             if (x.w.type === 'coverbg' || x.w.type === 'coverart') x.c.uniform(x.ref, 'u_has', [has]);
         });
+    }
+
+    /**
+     * A new cover grows into place: from COVER_POP_FROM of its size to a touch over full and back (ease-out-back) in
+     * COVER_POP_MS, fading in over the first third. u_pop (scale, alpha) goes each tick while it runs, then (1, 1) once.
+     */
+    _coverPop(x, now, force) {
+        const t = this.coverPopAt ? (now - this.coverPopAt) / COVER_POP_MS : 1;
+        if (t >= 1 || t < 0) {
+            if (force || x.pop !== 1) { x.pop = 1; x.c.uniform(x.ref, 'u_pop', [1, 1]); }
+            return;
+        }
+        const c1 = 1.70158, u = t - 1, e = 1 + (c1 + 1) * u * u * u + c1 * u * u;
+        x.pop = COVER_POP_FROM + (1 - COVER_POP_FROM) * e;
+        x.c.uniform(x.ref, 'u_pop', [x.pop, Math.min(1, t * 3)]);
     }
 
     _coverPixels() { return (this.covers && this.covers.rgba()) || this.coverBlank; }
@@ -3418,7 +3486,8 @@ class HudApp {
             x.c.uniform(x.ref, 'u_shift', [shift]);
             x.c.uniform(x.ref, 'u_show', [show ? 1 : 0]);
         } else if (w.type === 'nav') this._navUpdate(x, now, force);
-        else if (w.type === 'radar') { this._radarFlashTick(); if (x.radarKey !== this.radarKey) this._radarPaint(x); }
+        else if (w.type === 'radar') { this._radarRekey(); if (x.radarKey !== this.radarKey) this._radarPaint(x); }
+        else if (w.type === 'volume') { this._volumeTick(now); if (x.volKey !== this.volKey) this._volumePaint(x); }
         else if (w.type === 'garland') this._garlandTick(x, now);
         else if (w.type === 'icon' && w.showWhen) {
             // a toggleable icon (the map-off compass, the weather condition): clear or repaint it when its switch flips
@@ -3574,12 +3643,13 @@ class HudApp {
             x.c.uniform(x.ref, 'u_rpm', [rv]);
             // the shader's u_hole is kept by _mapLive; no size change here
             x.c.uniform(x.ref, 'u_flash', [this.flash ? 1 : 0]);
-        } else if (w.type === 'coverart' && w.showWhen) {
-            // "showWhen" on a cover: shown or hidden as a whole (the Cluster Media lyrics panel's two covers)
-            const on = this._shownNow(w);
-            if (!force && on === x.last) return;
-            x.last = on;
-            x.c.set(x.ref, { visible: on });
+        } else if (w.type === 'coverart') {
+            if (w.showWhen) {
+                // "showWhen" on a cover: shown or hidden as a whole (the Cluster Media lyrics panel's two covers)
+                const on = this._shownNow(w);
+                if (force || on !== x.last) { x.last = on; x.c.set(x.ref, { visible: on }); }
+            }
+            this._coverPop(x, now, force);
         } else if (w.type === 'coverbg') {
             // the lyrics wash: blurred behind lyric lines, the sharp cover when the song has none
             const b = this._lyricsReady() ? 1 : 0;
@@ -3884,6 +3954,10 @@ function cutToFit(s, fits) {
     return end(t);
 }
 
+const RADAR_PASS_M = 150;                  // the camera's warning ended this near it: it was passed
+const RADAR_PASS_MS = 3000;                // the pass card (the speed there) shows this long
+const RADAR_OK = [52, 199, 105, 255];
+const VOL_SHOW_MS = 2000;                  // the volume card shows this long after a change
 const RADAR_FLASH_MS = 400;               // over the camera's limit: the card flashes, lit and dim this long each
 const RADAR_LIT_EDGE = [255, 40, 40];
 const RADAR_LIT_FACE = [118, 8, 14, 246];
@@ -3944,11 +4018,28 @@ function paintDisc(buf, w, h, cx, cy, r, color) {
     }
 }
 
-/** A bar with round ends, blended over the card. */
+/** A capsule (the segment x0,y0 - x1,y1 with round ends, th thick; straight RGBA, antialiased), blended once a pixel. */
+function paintCapsule(buf, w, h, x0, y0, x1, y1, th, color) {
+    const r = th / 2, dx = x1 - x0, dy = y1 - y0, ll = dx * dx + dy * dy;
+    const bx0 = Math.max(0, Math.floor(Math.min(x0, x1) - r - 1)), bx1 = Math.min(w - 1, Math.ceil(Math.max(x0, x1) + r + 1));
+    const by0 = Math.max(0, Math.floor(Math.min(y0, y1) - r - 1)), by1 = Math.min(h - 1, Math.ceil(Math.max(y0, y1) + r + 1));
+    const ca = (color[3] === undefined ? 255 : color[3]) / 255;
+    for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) {
+        const px = x + 0.5 - x0, py = y + 0.5 - y0;
+        const t = ll ? Math.max(0, Math.min(1, (px * dx + py * dy) / ll)) : 0;
+        const d = Math.hypot(px - dx * t, py - dy * t);
+        const sa = Math.max(0, Math.min(1, r - d + 0.5)) * ca;
+        if (!sa) continue;
+        const o = (y * w + x) * 4, da = buf[o + 3] / 255, oa = sa + da * (1 - sa);
+        for (let c = 0; c < 3; c++) buf[o + c] = Math.round((color[c] * sa + buf[o + c] * da * (1 - sa)) / oa);
+        buf[o + 3] = Math.round(oa * 255);
+    }
+}
+
+/** A bar with round ends (x0..x1, top y, th tall), blended over the card. */
 function paintPill(buf, w, h, x0, y, x1, th, color) {
     const r = th / 2;
-    if (x1 - x0 < th) { paintDisc(buf, w, h, (x0 + x1) / 2, y + r, Math.max(0.5, (x1 - x0) / 2), color); return; }
-    for (let x = x0 + r; x <= x1 - r; x += 0.5) paintDisc(buf, w, h, x, y + r, r, color);
+    paintCapsule(buf, w, h, x0 + r, y + r, Math.max(x0 + r, x1 - r), y + r, Math.min(th, Math.max(1, x1 - x0)), color);
 }
 
 /**
@@ -4003,6 +4094,100 @@ function radarBuffer(w, alert, theme, flash) {
     return buf;
 }
 
+/** A thick line with round ends (straight RGBA), blended over the card. */
+function paintLine(buf, w, h, x0, y0, x1, y1, th, color) { paintCapsule(buf, w, h, x0, y0, x1, y1, th, color); }
+
+/** A filled polygon (straight RGBA, 4x4 samples a pixel), blended over the card. */
+function paintPoly(buf, w, h, pts, color) {
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const x0 = Math.max(0, Math.floor(Math.min.apply(null, xs))), x1 = Math.min(w - 1, Math.ceil(Math.max.apply(null, xs)));
+    const y0 = Math.max(0, Math.floor(Math.min.apply(null, ys))), y1 = Math.min(h - 1, Math.ceil(Math.max.apply(null, ys)));
+    const inside = (px, py) => {
+        let c = false;
+        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+            const a = pts[i], b = pts[j];
+            if ((a[1] > py) !== (b[1] > py) && px < (b[0] - a[0]) * (py - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
+        }
+        return c;
+    };
+    const ca = (color[3] === undefined ? 255 : color[3]) / 255;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        let n = 0;
+        for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) if (inside(x + (sx + 0.5) / 4, y + (sy + 0.5) / 4)) n++;
+        if (!n) continue;
+        const sa = n / 16 * ca, o = (y * w + x) * 4, da = buf[o + 3] / 255, oa = sa + da * (1 - sa);
+        for (let c = 0; c < 3; c++) buf[o + c] = Math.round((color[c] * sa + buf[o + c] * da * (1 - sa)) / oa);
+        buf[o + 3] = Math.round(oa * 255);
+    }
+}
+
+/**
+ * The card just after a camera: the speed the car passed it at. Green with a tick at or under its limit (or without
+ * one), red with a "!" over it; PASSED (and the limit) on top, the speed big with km/h.
+ */
+function radarPassBuffer(w, pass, theme) {
+    const buf = Buffer.alloc(w.w * w.h * 4, 0);
+    const k = w.h / 80;
+    const lim = pass.limit ? radarLimitKmh(pass.limit) : null;
+    const over = isNum(lim) && pass.speed > lim;
+    const col = over ? theme.hot : RADAR_OK;
+    paintRound(buf, w.w, w.h, 0, over ? theme.hot : [34, 130, 70]);
+    paintRound(buf, w.w, w.h, Math.max(2, Math.round(2 * k)), [10, 14, 12, 236]);
+    const titleFont = w.titleFont || 'v_label', bigFont = w.font || 'r_label';
+    const pad = Math.round(10 * k), R = w.h / 2 - pad, cx = pad + R, cy = w.h / 2;
+    paintDisc(buf, w.w, w.h, cx, cy, R, col);
+    const white = [255, 255, 255, 255], th = Math.max(4, R * 0.2);
+    if (over) {
+        paintLine(buf, w.w, w.h, cx, cy - R * 0.48, cx, cy + R * 0.12, th, white);
+        paintDisc(buf, w.w, w.h, cx, cy + R * 0.45, th * 0.62, white);
+    } else {
+        paintLine(buf, w.w, w.h, cx - R * 0.42, cy + R * 0.02, cx - R * 0.12, cy + R * 0.32, th, white);
+        paintLine(buf, w.w, w.h, cx - R * 0.12, cy + R * 0.32, cx + R * 0.45, cy - R * 0.32, th, white);
+    }
+    const left = Math.round(cx + R + 12 * k), titleY = Math.round(8 * k);
+    const titleH = textRaster.loadFont(titleFont).metrics.cellHeight, bigH = textRaster.loadFont(bigFont).metrics.cellHeight;
+    blendText(buf, w.w, w.h, pass.limit ? 'PASSED  LIMIT ' + String(pass.limit).toUpperCase() : 'PASSED', titleFont, col, left, titleY);
+    const bigY = titleY + titleH + Math.max(0, Math.round((w.h - Math.round(8 * k) - titleY - titleH - bigH) / 2));
+    const num = String(pass.speed);
+    blendText(buf, w.w, w.h, num, bigFont, theme.fg, left, bigY);
+    const nw = textRaster.measure(num, bigFont);
+    blendText(buf, w.w, w.h, 'km/h', titleFont, theme.dim, left + nw + Math.round(6 * k), bigY + bigH - titleH - Math.round(2 * k));
+    return buf;
+}
+
+/** The volume card: a speaker (crossed out when muted), the level as a bar, the number (MUTE when muted). */
+function volumeBuffer(w, st, theme) {
+    const buf = Buffer.alloc(w.w * w.h * 4, 0);
+    const k = w.h / 56, font = w.font || 'r_label';
+    paintRound(buf, w.w, w.h, 0, [70, 80, 96, 255]);
+    paintRound(buf, w.w, w.h, Math.max(1, Math.round(1.5 * k)), [12, 14, 18, 238]);
+    const cy = w.h / 2, sx = Math.round(16 * k), white = [255, 255, 255, 255];
+    // the speaker: a box and a cone
+    paintPoly(buf, w.w, w.h, [[sx, cy - 6 * k], [sx + 8 * k, cy - 6 * k], [sx + 18 * k, cy - 14 * k], [sx + 18 * k, cy + 14 * k],
+        [sx + 8 * k, cy + 6 * k], [sx, cy + 6 * k]], white);
+    const ex = sx + 24 * k;
+    if (st.muted) {
+        paintLine(buf, w.w, w.h, ex, cy - 7 * k, ex + 12 * k, cy + 7 * k, 3 * k, theme.hot);
+        paintLine(buf, w.w, w.h, ex + 12 * k, cy - 7 * k, ex, cy + 7 * k, 3 * k, theme.hot);
+    } else if (st.v > 0) {
+        paintLine(buf, w.w, w.h, ex, cy - 6 * k, ex + 4 * k, cy, 2.6 * k, white);
+        paintLine(buf, w.w, w.h, ex + 4 * k, cy, ex, cy + 6 * k, 2.6 * k, white);
+        if (st.v > st.max / 2) {
+            paintLine(buf, w.w, w.h, ex + 6 * k, cy - 11 * k, ex + 12 * k, cy, 2.6 * k, white);
+            paintLine(buf, w.w, w.h, ex + 12 * k, cy, ex + 6 * k, cy + 11 * k, 2.6 * k, white);
+        }
+    }
+    const text = st.muted ? 'MUTE' : String(st.v);
+    const tw = textRaster.measure(text, font), cellH = textRaster.loadFont(font).metrics.cellHeight;
+    const right = w.w - Math.round(16 * k), bx0 = Math.round(62 * k), bx1 = right - Math.max(tw, textRaster.measure('100', font)) - Math.round(14 * k);
+    const pH = Math.max(6, Math.round(8 * k)), pY = Math.round(cy - pH / 2);
+    const f = st.muted || !st.max ? 0 : Math.max(0, Math.min(1, st.v / st.max));
+    paintPill(buf, w.w, w.h, bx0, pY, bx1, pH, [255, 255, 255, 40]);
+    if (f > 0) paintPill(buf, w.w, w.h, bx0, pY, bx0 + Math.max(pH, (bx1 - bx0) * f), pH, theme.accent);
+    blendText(buf, w.w, w.h, text, font, st.muted ? theme.hot : theme.fg, right - tw, Math.round(cy - cellH / 2));
+    return buf;
+}
+
 /** A theme with its whites and greys (any colour with little tint) at k brightness; colours keep theirs. */
 function dimTheme(theme, k) {
     const out = {};
@@ -4020,3 +4205,5 @@ function mib(bytes) { return (bytes / 1048576).toFixed(1) + ' MiB'; }
 
 module.exports = HudApp;
 module.exports.radarBuffer = radarBuffer;
+module.exports.radarPassBuffer = radarPassBuffer;
+module.exports.volumeBuffer = volumeBuffer;

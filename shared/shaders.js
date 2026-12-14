@@ -2556,30 +2556,34 @@ void main() {
 `;
 
 const COVERART = `// Nocturne's 128x128 album cover. u_cover is the decoded online cover; u_has 0 draws a quiet vinyl placeholder.
-// u_radius > 0 rounds its corners (u_size px), antialiased over one px.
+// u_radius > 0 rounds its corners (u_size px), antialiased over one px. u_pop (scale, alpha): a new cover grows into
+// place from the middle (hud's cover pop); (1, 1) at rest.
 precision mediump float;
 varying vec2 v_uv;
 uniform sampler2D u_cover;
 uniform float u_has;
 uniform vec2 u_size;
 uniform float u_radius;
-float cornerAlpha() {
+uniform vec2 u_pop;
+float cornerAlpha(vec2 uv) {
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
     if (u_radius <= 0.0) return 1.0;
-    vec2 p = v_uv * u_size;
+    vec2 p = uv * u_size;
     vec2 hs = u_size * 0.5;
     vec2 q = abs(p - hs) - (hs - vec2(u_radius));
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - u_radius;
     return clamp(0.5 - d, 0.0, 1.0);
 }
 void main() {
-    float a = cornerAlpha();
+    vec2 uv = (v_uv - 0.5) / max(u_pop.x, 0.05) + 0.5;
+    float a = cornerAlpha(uv) * u_pop.y;
     if (u_has > 0.5) {
-        gl_FragColor = vec4(texture2D(u_cover, v_uv).rgb, a);
+        gl_FragColor = vec4(texture2D(u_cover, clamp(uv, 0.0, 1.0)).rgb, a);
         return;
     }
-    vec2 p = v_uv * 2.0 - 1.0;
+    vec2 p = uv * 2.0 - 1.0;
     float r = length(p);
-    vec3 c = mix(vec3(0.018, 0.022, 0.032), vec3(0.075, 0.086, 0.115), 1.0 - v_uv.y);
+    vec3 c = mix(vec3(0.018, 0.022, 0.032), vec3(0.075, 0.086, 0.115), 1.0 - uv.y);
     c += vec3(0.10, 0.12, 0.16) * (1.0 - smoothstep(0.0, 0.5, abs(r - 0.62))) * 0.40;
     c += vec3(0.055, 0.065, 0.085) * (1.0 - smoothstep(0.0, 0.5, abs(r - 0.38))) * 0.50;
     gl_FragColor = vec4(c, a);

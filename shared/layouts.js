@@ -47,6 +47,7 @@ const TYPES = {
     deco: [],
     nav: [],
     radar: [],
+    volume: [],
     volt: ['signal', 'min', 'max'],
     aurum: [],
     park: [],

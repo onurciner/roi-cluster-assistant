@@ -2,7 +2,7 @@
   "id": "roiteam_cluster_media",
   "title": "Roiteam Cluster Media",
   "description": "Roiteam Cluster Media adds a now-playing panel to the right-hand tachometer inner area of BMW's iDrive 7 instrument cluster: album art, title, artist, progress and times, optional synced lyrics that fill the tachometer's panel with the blurred cover, artist, title, lyric lines and progress, plus a speed-camera warning just above BMW's street name. One switch on the centre screen turns the overlay on or off; off shows BMW's own cluster, unchanged.",
-  "version": "0.3.17",
+  "version": "0.3.18",
   "vendor": "custom",
   "loggingId": "OAM1",
   "iconGlyph": "RCM",
@@ -50,12 +50,27 @@
     "location.js",
     "cameras.js",
     "ca_roots.js",
-    "video_mirror.js"
+    "video_mirror.js",
+    "volume.js"
   ],
   "signals": {
     "de.bmw.body.Light": {
       "_optional": "the BC button on the indicator stalk (operationColumnStalks, bit 64): a press hides or shows the RideTube video in the map window, held it fills the whole cluster; listen-only",
       "IndicatorSteeringColumn": "s"
+    },
+    "org.genivi.am.commandinterface.CommandControl": {
+      "_optional": "the car's audio volume for the volume card (listen-only, as RideTube reads it)",
+      "_instances": "1",
+      "_methods": [
+        "getListMainSinks",
+        "getListMainSinkSoundProperties"
+      ],
+      "_broadcasts": [
+        "volumeChanged",
+        "sinkMuteStateChanged",
+        "mainSinkSoundPropertyChanged",
+        "sinkNotification"
+      ]
     },
     "de.bmw.infotainment.vehicle.CDS": {
       "statusEngineSpeed2": "rs",

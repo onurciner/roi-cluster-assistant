@@ -531,6 +531,18 @@
       "h": 100,
       "titleFont": "r_label",
       "font": "radar_big"
+    },
+    {
+      "id": "volume_card",
+      "type": "volume",
+      "class": "alert",
+      "z": 21,
+      "x": 810,
+      "y": 132,
+      "w": 300,
+      "h": 56,
+      "font": "r_label",
+      "conn": 1
     }
   ]
 }
