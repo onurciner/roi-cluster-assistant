@@ -46,10 +46,12 @@ const WIN = { x: 416, y: 120, w: 1088, h: 480 };   // BMW's map window on the 19
 // The big picture (a long press on BC): the whole 1920x720 panel, over the gauges, filled (the video's top and bottom,
 // or sides, cut off); frames at 1/SCALE_BIG so the upload stays about the size of the map window's (548x204 frames)
 const WIN_BIG = { x: 0, y: 0, w: 1920, h: 720 };
-// BMW's gear letter window in the bottom strip (visible.js GEAR): a layer over it makes BMW paint a solid black box at
-// x 1406..1597, y 342..419. The big picture cuts it (u_hole, rounded GEAR_R) so the letter shows and no box comes; the
-// square fallback, a plain video layer that cannot be cut, stops above it (WIN_BIG_SQUARE).
-const GEAR = [1380, 660, 80, 60];
+// BMW's drive mode and gear letter in the bottom strip (COMFORT, P): a layer over them makes BMW paint a solid black
+// box at x 1406..1597, y 342..419. The zone is adivro-hub/Cluster-threeads' "free" one, found in their car tests
+// (x 1190..1450, y 660..720; "a smaller one brings the square back"); the gear letter's window alone (visible.js GEAR)
+// is not enough. The big picture cuts it (u_hole, rounded GEAR_R) so mode and gear show and no box comes; the square
+// fallback, a plain video layer that cannot be cut, stops above it (WIN_BIG_SQUARE).
+const GEAR = [1190, 660, 260, 60];
 const GEAR_R = 10;
 const WIN_BIG_SQUARE = { x: 0, y: 0, w: 1920, h: 656 };
 const SCALE_BIG = 3.5;
