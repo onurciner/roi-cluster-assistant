@@ -46,6 +46,12 @@ const WIN = { x: 416, y: 120, w: 1088, h: 480 };   // BMW's map window on the 19
 // The big picture (a long press on BC): the whole 1920x720 panel, over the gauges, filled (the video's top and bottom,
 // or sides, cut off); frames at 1/SCALE_BIG so the upload stays about the size of the map window's (548x204 frames)
 const WIN_BIG = { x: 0, y: 0, w: 1920, h: 720 };
+// BMW's gear letter window in the bottom strip (visible.js GEAR): a layer over it makes BMW paint a solid black box at
+// x 1406..1597, y 342..419. The big picture cuts it (u_hole, rounded GEAR_R) so the letter shows and no box comes; the
+// square fallback, a plain video layer that cannot be cut, stops above it (WIN_BIG_SQUARE).
+const GEAR = [1380, 660, 80, 60];
+const GEAR_R = 10;
+const WIN_BIG_SQUARE = { x: 0, y: 0, w: 1920, h: 656 };
 const SCALE_BIG = 3.5;
 const MAX_SIDE = 2048;
 const RADIUS = 16;                      // px on the panel
@@ -57,6 +63,7 @@ varying vec2 v_uv;
 uniform sampler2D u_yuv;
 uniform vec2 u_size;
 uniform float u_radius;
+uniform vec4 u_hole;
 void main() {
     float y = texture2D(u_yuv, vec2(v_uv.x, v_uv.y / 1.5)).r;
     float cy = (1.0 + v_uv.y * 0.5) / 1.5;
@@ -67,7 +74,11 @@ void main() {
     vec2 p = v_uv * u_size, hs = u_size * 0.5;
     vec2 q = abs(p - hs) - (hs - vec2(u_radius));
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - u_radius;
-    gl_FragColor = vec4(rgb, clamp(0.5 - d, 0.0, 1.0));
+    vec2 hh = u_hole.zw * 0.5;
+    vec2 hq = abs(p - u_hole.xy - hh) - (hh - vec2(${GEAR_R}.0));
+    float hd = length(max(hq, 0.0)) + min(max(hq.x, hq.y), 0.0) - ${GEAR_R}.0;
+    float hole = u_hole.z > 0.0 ? clamp(hd + 0.5, 0.0, 1.0) : 1.0;
+    gl_FragColor = vec4(rgb, clamp(0.5 - d, 0.0, 1.0) * hole);
 }
 `;
 
@@ -272,7 +283,7 @@ class VideoMirror {
      */
     _geometry(sw, sh) {
         if (this.big) {
-            const win = WIN_BIG, ta = win.w / win.h;
+            const win = this.rounded ? WIN_BIG : WIN_BIG_SQUARE, ta = win.w / win.h;
             let cw = sw, ch = sh;
             if (sw / sh < ta) ch = Math.min(sh, Math.round(sw / ta / 2) * 2); else cw = Math.min(sw, Math.round(sh * ta / 2) * 2);
             const crop = { cx: Math.floor((sw - cw) / 4) * 2, cy: Math.floor((sh - ch) / 4) * 2, cw: cw, ch: ch };
@@ -301,6 +312,9 @@ class VideoMirror {
                 c.bind(this.ref, 'u_yuv', this.tex);
                 c.uniform(this.ref, 'u_size', [g.w, g.h]);
                 c.uniform(this.ref, 'u_radius', [RADIUS]);
+                // the gear letter window, in the layer's pixels (none while in the map window)
+                const over = g.big && GEAR[0] < g.x + g.w && GEAR[0] + GEAR[2] > g.x && GEAR[1] < g.y + g.h && GEAR[1] + GEAR[3] > g.y;
+                c.uniform(this.ref, 'u_hole', over ? [GEAR[0] - g.x, GEAR[1] - g.y, GEAR[2], GEAR[3]] : [0, 0, 0, 0]);
             } else {
                 this.ref = c.video(Object.assign({ vw: g.vw, vh: g.vh, fps: FPS }, place));
             }
