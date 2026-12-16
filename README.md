@@ -177,7 +177,7 @@ On the bench, `ROI_VIDEO_MIRROR` and `ROI_VIDEO_WANT` point the video files away
 - Engine and widget reference: `shared/hud.js`; shaders: `shared/shaders.js`; colours: `shared/hud_themes.js`
 - Full notes: [docs/cluster-media.md](docs/cluster-media.md); bench: [bench/README.md](bench/README.md)
 
-The project is currently **0.3.20**.
+The project is currently **0.3.21**.
 
 ## Credits and licences
 

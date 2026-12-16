@@ -87,9 +87,10 @@ connection `<app id>_video`) reads the newest frame about 20 times a second, sca
 the service refuses that pair or puts it in error, it falls back to a plain video layer (square corners).
 A long press on BC (0.7 s, `main.js`) shows the video over the whole 1920x720 panel (`WIN_BIG`, filled edge to edge:
 the source is cropped to the panel's 8:3, so a 16:9 video loses a sixth at the top and at the bottom; frames at 1/3.5,
-548x204, so the upload stays about the same; BMW's drive mode and gear letter zone at 1190,660 260x60
-(adivro-hub/Cluster-threeads' "free" zone; the gear letter's 80x60 alone is not enough) is cut out of it, or BMW paints a
-solid black box at x 1406..1597, y 342..419; the square fallback stops at y 656 instead) in class `overlay`, above the media widgets and BMW's gauges and under the
+548x204, so the upload stays about the same; BMW's drive mode and gear letter zone (x 1190..1460, y 660..720) is left out of every layer's
+rectangle: the picture is three effect layers round it sharing one asset (`PIECES`, `u_piece`). A layer whose rectangle
+covers that zone makes BMW paint a solid black box at x 1406..1597, y 342..419, see-through pixels or not (vucko-adv/apps
+Zeiger 0.39, tried on a G20; adivro-hub/Cluster-threeads' "free" zone); the square fallback stops at y 656 instead) in class `overlay`, above the media widgets and BMW's gauges and under the
 speed-camera card (`alert`); held again, it goes back to the map window. A short press, on release, hides or shows it.
 On the bench, `ROI_VIDEO_MIRROR` and `ROI_VIDEO_WANT` point the mirror and want files elsewhere (no /dev/shm). No new frame for 2.5 s (no video, paused, ended, or RideTube's own while-driving rule
 stopping the picture): the layer goes and the map shows. Only while Cluster Media is on.

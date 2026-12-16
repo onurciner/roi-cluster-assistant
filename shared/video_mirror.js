@@ -46,13 +46,17 @@ const WIN = { x: 416, y: 120, w: 1088, h: 480 };   // BMW's map window on the 19
 // The big picture (a long press on BC): the whole 1920x720 panel, over the gauges, filled (the video's top and bottom,
 // or sides, cut off); frames at 1/SCALE_BIG so the upload stays about the size of the map window's (548x204 frames)
 const WIN_BIG = { x: 0, y: 0, w: 1920, h: 720 };
-// BMW's drive mode and gear letter in the bottom strip (COMFORT, P): a layer over them makes BMW paint a solid black
-// box at x 1406..1597, y 342..419. The zone is adivro-hub/Cluster-threeads' "free" one, found in their car tests
-// (x 1190..1450, y 660..720; "a smaller one brings the square back"); the gear letter's window alone (visible.js GEAR)
-// is not enough. The big picture cuts it (u_hole, rounded GEAR_R) so mode and gear show and no box comes; the square
-// fallback, a plain video layer that cannot be cut, stops above it (WIN_BIG_SQUARE).
-const GEAR = [1190, 660, 260, 60];
-const GEAR_R = 10;
+// BMW's drive mode and gear letter in the bottom strip (COMFORT, P): a layer whose RECTANGLE covers them makes BMW
+// paint a solid black box at x 1406..1597, y 342..419; see-through pixels there are not enough (vucko-adv/apps Zeiger
+// 0.29 -> 0.39, tried on a G20: "a layer counts by its rectangle, not its pixels"; Zeiger keeps x 1380..1460 from y 660
+// clear, adivro-hub/Cluster-threeads x 1190..1450). So the big picture is three layers round GEAR, one asset between
+// them (PIECES); the square fallback, a plain video layer, stops above the strip (WIN_BIG_SQUARE).
+const GEAR = [1190, 660, 270, 60];
+const PIECES = [
+    [0, 0, 1920, GEAR[1]],
+    [0, GEAR[1], GEAR[0], 720 - GEAR[1]],
+    [GEAR[0] + GEAR[2], GEAR[1], 1920 - GEAR[0] - GEAR[2], 720 - GEAR[1]],
+];
 const WIN_BIG_SQUARE = { x: 0, y: 0, w: 1920, h: 656 };
 const SCALE_BIG = 3.5;
 const MAX_SIDE = 2048;
@@ -60,27 +64,27 @@ const RADIUS = 16;                      // px on the panel
 
 // The atlas (r8, vw x vh*1.5: Y on top, then U and V side by side in vh/2 rows) to RGB, BT.709 limited range (ytdec's
 // MGVF header: matrix 1, full 0), with rounded corners. v_uv (0,0) is the layer's top left, as the atlas's first row.
+// A layer may be one piece of the picture (u_piece: x, y, w, h in the picture's px of u_size); the pieces of one
+// picture share its asset and its rounded corners.
 const YUV_FS = `precision mediump float;
 varying vec2 v_uv;
 uniform sampler2D u_yuv;
 uniform vec2 u_size;
 uniform float u_radius;
-uniform vec4 u_hole;
+uniform vec4 u_piece;
 void main() {
-    float y = texture2D(u_yuv, vec2(v_uv.x, v_uv.y / 1.5)).r;
-    float cy = (1.0 + v_uv.y * 0.5) / 1.5;
-    float u = texture2D(u_yuv, vec2(v_uv.x * 0.5, cy)).r - 0.5;
-    float v = texture2D(u_yuv, vec2(0.5 + v_uv.x * 0.5, cy)).r - 0.5;
+    vec2 p = u_piece.xy + v_uv * u_piece.zw;
+    vec2 f = clamp(p / u_size, 0.0, 1.0);
+    float y = texture2D(u_yuv, vec2(f.x, f.y / 1.5)).r;
+    float cy = (1.0 + f.y * 0.5) / 1.5;
+    float u = texture2D(u_yuv, vec2(f.x * 0.5, cy)).r - 0.5;
+    float v = texture2D(u_yuv, vec2(0.5 + f.x * 0.5, cy)).r - 0.5;
     float l = (y - 0.0627451) * 1.1643836;
     vec3 rgb = clamp(vec3(l + 1.7927411 * v, l - 0.2132486 * u - 0.5329093 * v, l + 2.1124018 * u), 0.0, 1.0);
-    vec2 p = v_uv * u_size, hs = u_size * 0.5;
+    vec2 hs = u_size * 0.5;
     vec2 q = abs(p - hs) - (hs - vec2(u_radius));
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - u_radius;
-    vec2 hh = u_hole.zw * 0.5;
-    vec2 hq = abs(p - u_hole.xy - hh) - (hh - vec2(${GEAR_R}.0));
-    float hd = length(max(hq, 0.0)) + min(max(hq.x, hq.y), 0.0) - ${GEAR_R}.0;
-    float hole = u_hole.z > 0.0 ? clamp(hd + 0.5, 0.0, 1.0) : 1.0;
-    gl_FragColor = vec4(rgb, clamp(0.5 - d, 0.0, 1.0) * hole);
+    gl_FragColor = vec4(rgb, clamp(0.5 - d, 0.0, 1.0));
 }
 `;
 
@@ -96,6 +100,7 @@ class VideoMirror {
         this.socketPath = opts.socketPath;
         this.client = null;
         this.ref = 0;                    // the layer (an effect, or a video in the fallback), 0 while none
+        this.refs = [];                  // every layer of the picture: the big one is three effects round BMW's gear
         this.tex = 0;                    // the effect's r8 asset, 0 while none
         this.rounded = opts.rounded !== false;   // false after the service refused the rounded pair
         this.userHidden = false;         // the BC button hid the video (map shows) until pressed again
@@ -203,12 +208,12 @@ class VideoMirror {
         if (this.client) return this.client;
         const c = new ClusterRender(this.app, this.socketPath);
         c.on('layer', (ref, state, reason) => {
-            if (ref !== this.ref || (state !== 'error' && state !== 'stalled')) return;
+            if (this.refs.indexOf(ref) < 0 || (state !== 'error' && state !== 'stalled')) return;
             if (state === 'error' && this.tex) return this._fallback('layer error' + (reason ? ': ' + reason : ''));
             this._warn('layer ' + state + (reason ? ': ' + reason : ''));
         });
         c.on('refused', (op, ref, reason) => {
-            if (ref !== this.ref && !(ref === this.tex && this.tex)) return;
+            if (this.refs.indexOf(ref) < 0 && !(ref === this.tex && this.tex)) return;
             if (this.tex) return this._fallback(op + ' refused: ' + reason);
             this._warn(op + ' refused: ' + reason);
         });
@@ -218,10 +223,11 @@ class VideoMirror {
     }
 
     _hide() {
-        if (this.ref && this.client) this.client.drop(this.ref);
+        if (this.client) this.refs.forEach((ref) => this.client.drop(ref));
         if (this.tex && this.client) this.client.drop(this.tex);   // after its layer: an asset a layer samples is kept
         if (this.ref) this.log.info('video mirror: hidden, the map shows');
         this.ref = 0;
+        this.refs = [];
         this.tex = 0;
         this.geo = null;
     }
@@ -310,15 +316,20 @@ class VideoMirror {
             const place = { target: 'panel', klass: g.big ? 'overlay' : 'content', z: g.big ? 0 : -100, x: g.x, y: g.y, w: g.w, h: g.h };
             if (this.rounded) {
                 this.tex = c.asset({ target: 'panel', format: 'r8', w: g.vw, h: g.vh * 3 / 2, sampling: 'bilinear' });
-                this.ref = c.effect(Object.assign({ fs: YUV_FS }, place));
-                c.bind(this.ref, 'u_yuv', this.tex);
-                c.uniform(this.ref, 'u_size', [g.w, g.h]);
-                c.uniform(this.ref, 'u_radius', [RADIUS]);
-                // the gear letter window, in the layer's pixels (none while in the map window)
-                const over = g.big && GEAR[0] < g.x + g.w && GEAR[0] + GEAR[2] > g.x && GEAR[1] < g.y + g.h && GEAR[1] + GEAR[3] > g.y;
-                c.uniform(this.ref, 'u_hole', over ? [GEAR[0] - g.x, GEAR[1] - g.y, GEAR[2], GEAR[3]] : [0, 0, 0, 0]);
+                // the map window: one layer; big: three round BMW's mode and gear zone, its rectangle uncovered
+                const pieces = g.big ? PIECES.map((q) => [q[0] - g.x, q[1] - g.y, q[2], q[3]]) : [[0, 0, g.w, g.h]];
+                this.refs = pieces.map((q) => {
+                    const ref = c.effect(Object.assign({ fs: YUV_FS }, place, { x: g.x + q[0], y: g.y + q[1], w: q[2], h: q[3] }));
+                    c.bind(ref, 'u_yuv', this.tex);
+                    c.uniform(ref, 'u_size', [g.w, g.h]);
+                    c.uniform(ref, 'u_radius', [RADIUS]);
+                    c.uniform(ref, 'u_piece', q);
+                    return ref;
+                });
+                this.ref = this.refs[0];
             } else {
                 this.ref = c.video(Object.assign({ vw: g.vw, vh: g.vh, fps: FPS }, place));
+                this.refs = [this.ref];
             }
             this.atlas = Buffer.alloc(g.vw * g.vh * 3 / 2);
             this.maps = this._maps(g);
