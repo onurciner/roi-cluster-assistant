@@ -251,13 +251,17 @@ class Cameras {
         return out.slice(0, n || 5);
     }
 
-    /** The nearest camera ahead within 1 km, or null. A camera behind is still warned about very close. */
-    alert(loc) {
+    /**
+     * The nearest camera ahead within 1 km, or null. A camera behind is still warned about very close. skip: ids to pass
+     * over (hud's cameras already passed).
+     */
+    alert(loc, skip) {
         if (!this.enabled || !loc || !loc.valid) return null;
         const near = this.nearest(loc, 20);
         for (let i = 0; i < near.length; i++) {
             const x = near[i];
             if (x.dist > ALERT_M) continue;
+            if (skip && skip[x.cam.id]) continue;
             if (isNum(loc.heading) && loc.heading >= 0 && loc.heading <= 360) {
                 const diff = Math.abs(((x.bearing - loc.heading + 540) % 360) - 180);
                 if (x.dist > 300 && diff > 75) continue;

@@ -139,8 +139,9 @@ Everywhere:
   (`radar_sign`, 32 px Barlow Condensed Bold; a camera without a limit), SPEED CAMERA in `r_label`, the distance in
   `radar_big` (42 px), and along the bottom a bar that fills from the warning's 1 km to
   the camera. Above the camera's limit (the car's speed against `maxspeed`, mph converted) the card flashes: a bright
-  edge and red face for 400 ms, then the usual face with the thick edge. When the warning ends within 150 m of the
-  camera (passed), the card shows for 3 s the speed where the car came nearest (`radarPassBuffer`): green with a tick
+  edge and red face for 400 ms, then the usual face with the thick edge. Once the car came within 150 m of the camera
+  and goes away again (20 m past its nearest, or behind by the heading), the camera is passed: the card shows at once,
+  for 6 s, the speed where the car came nearest, and that camera is not warned about again for 3 minutes (`radarPassBuffer`): green with a tick
   at or under the limit, red with a "!" over it.
 - `volume_card` (volume, on connection 1: the lyrics layout fills connection 0's 8 layers): for 2 s after the volume
   changes, a card at the top of the map (x 810, y 132, 300x56): a speaker, the level as a bar, the number or MUTE.

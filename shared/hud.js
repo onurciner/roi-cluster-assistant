@@ -658,6 +658,7 @@ class HudApp {
         this.radarFlash = 0;              // 0: at or under the camera's limit, 1 / 2: over it, the card's lit / dim phase
         this.radarTrack = null;           // the camera warned about: { id, limit, minDist, speed (km/h at minDist) }
         this.radarPass = null;            // just passed one: { speed, limit, until }, the card shows it RADAR_PASS_MS
+        this.radarPassed = {};            // camera id -> Date.now() it was passed: no warning about it again for a while
         // the car's audio volume (volume.js): a card for VOL_SHOW_MS after each change, while a volume widget is shown
         this.volume = new Volume(ctx.signals, this.log, (st) => this._guard('volume', () => this._volumeChanged(st)));
         this.needsVolume = false;
@@ -3033,6 +3034,7 @@ class HudApp {
             if (this.location.started) this.location.stop();
             if (this.cameras.started) this.cameras.stop();
             this.radarAlert = null; this.radarKey = ''; this.radarBase = ''; this.radarTrack = null; this.radarPass = null;
+            this.radarPassed = {};
             this.widgets.forEach((x) => { if (x.w.type === 'radar') this._radarPaint(x); });
         }
     }
@@ -3075,29 +3077,52 @@ class HudApp {
     _radarChanged() {
         if (!this.cameras) return;
         const st = this.location ? this.location.state() : null;
-        const alert = this.setting('speedCameras') === false ? null : this.cameras.alert(st);
+        let alert = this.setting('speedCameras') === false ? null : this.cameras.alert(st, this._radarSkip());
+        // passed just now: the pass card at once, and the next camera ahead, if any, instead of this one behind
+        if (this._radarTrackTo(alert, st)) alert = this.cameras.alert(st, this._radarSkip());
         this._radarLog(alert);
-        this._radarTrackTo(alert);
         this.radarAlert = alert;
         this.radarBase = alert ? [alert.cam.id, Math.round(alert.dist / 10), alert.cam.limit, alert.cam.type].join('|') : '';
         if (this._radarRekey()) this.widgets.forEach((x) => { if (x.w.type === 'radar') this._radarPaint(x); });
     }
 
+    /** Cameras passed within RADAR_PASSED_MS, for cameras.alert's skip (older ones forgotten). */
+    _radarSkip() {
+        const now = Date.now(), out = {};
+        Object.keys(this.radarPassed).forEach((id) => {
+            if (now - this.radarPassed[id] < RADAR_PASSED_MS) out[id] = true; else delete this.radarPassed[id];
+        });
+        return out;
+    }
+
     /**
-     * Follow the camera warned about: the car's speed where it came nearest. When its warning ends (passed, or another
-     * camera took over) within RADAR_PASS_M of it, the card shows that speed against its limit for RADAR_PASS_MS.
+     * Follow the camera warned about: the car's speed where it came nearest. Once it came within RADAR_PASS_M and then
+     * goes away (RADAR_PASS_AWAY_M further than the nearest, or behind by the car's heading), or its warning ends that
+     * near, it was passed: the card shows that speed against its limit for RADAR_PASS_MS, and the camera is not warned
+     * about again for RADAR_PASSED_MS. True when it was passed just now.
      */
-    _radarTrackTo(alert) {
+    _radarTrackTo(alert, loc) {
         const t = this.radarTrack;
         if (alert && t && t.id === alert.cam.id) {
             if (alert.dist <= t.minDist) { t.minDist = alert.dist; t.speed = this._raw('speed'); }
-            return;
+            const h = loc && isNum(loc.heading) && loc.heading >= 0 && loc.heading <= 360 ? loc.heading : null;
+            const behind = h !== null && isNum(alert.bearing) && Math.abs(((alert.bearing - h + 540) % 360) - 180) > 100;
+            if (t.minDist > RADAR_PASS_M || !(behind || alert.dist > t.minDist + RADAR_PASS_AWAY_M)) return false;
+            this._radarPassed(t);
+            this.radarTrack = null;
+            return true;
         }
-        if (t && t.minDist <= RADAR_PASS_M && isNum(t.speed)) {
-            this.radarPass = { speed: Math.round(t.speed), limit: t.limit, until: Date.now() + RADAR_PASS_MS };
-            this.log.info('radar: passed a camera at ' + this.radarPass.speed + ' km/h' + (t.limit ? ', limit ' + t.limit : ''));
-        }
+        if (t && t.minDist <= RADAR_PASS_M) this._radarPassed(t);
         this.radarTrack = alert ? { id: alert.cam.id, limit: alert.cam.limit, minDist: alert.dist, speed: this._raw('speed') } : null;
+        return false;
+    }
+
+    _radarPassed(t) {
+        this.radarPassed[t.id] = Date.now();
+        if (!isNum(t.speed)) return;
+        this.radarPass = { speed: Math.round(t.speed), limit: t.limit, until: Date.now() + RADAR_PASS_MS };
+        this.log.info('radar: passed a camera at ' + this.radarPass.speed + ' km/h' + (t.limit ? ', limit ' + t.limit : '') +
+            ', nearest ' + Math.round(t.minDist) + ' m');
     }
 
     /**
@@ -3954,8 +3979,10 @@ function cutToFit(s, fits) {
     return end(t);
 }
 
-const RADAR_PASS_M = 150;                  // the camera's warning ended this near it: it was passed
-const RADAR_PASS_MS = 3000;                // the pass card (the speed there) shows this long
+const RADAR_PASS_M = 150;                  // came this near a camera, then away from it: it was passed
+const RADAR_PASS_AWAY_M = 20;              // away: this much further than the nearest, or behind by the heading
+const RADAR_PASS_MS = 6000;                // the pass card (the speed there) shows this long
+const RADAR_PASSED_MS = 180000;            // a passed camera is not warned about again for this long
 const RADAR_OK = [52, 199, 105, 255];
 const VOL_SHOW_MS = 2000;                  // the volume card shows this long after a change
 const RADAR_FLASH_MS = 400;               // over the camera's limit: the card flashes, lit and dim this long each

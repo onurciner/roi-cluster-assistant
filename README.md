@@ -32,7 +32,7 @@ the radar card is drawn by the app's own code, and the street name is blurred.</
 | | **BC button** | A short press of the BC button on the indicator stalk hides the video so you see the map underneath; press it again and the video is back. Hold it (0.7 s) and the video fills the whole cluster, edge to edge; hold it again to go back to the map window. |
 | 2 | **Synced lyrics** | Inside the right tachometer, on a panel tinted with the cover: a small cover with artist and title on top, the line just sung, the current line (larger, up to two lines) and the next two, then progress and times. Lyrics come from [LRCLIB](https://lrclib.net). |
 | | **No synced lyrics** | When a song has no synced lines, the panel shows a large cover with the title and artist under it. The cover is sharp; behind the lyrics it is softly blurred. |
-| 3 | **Speed-camera warning** | A red card at the bottom of the map, just above BMW's street name, when a fixed camera from OpenStreetMap is within 1 km ahead: the limit as a road sign, the distance and a bar that fills as you near the camera. Above the limit, the card flashes. Once past, it shows for 3 s the speed you passed it at: green with a tick at or under the limit, red over it. |
+| 3 | **Speed-camera warning** | A red card at the bottom of the map, just above BMW's street name, when a fixed camera from OpenStreetMap is within 1 km ahead: the limit as a road sign, the distance and a bar that fills as you near the camera. Above the limit, the card flashes. Right after the camera, it shows for 6 s the speed you passed it at: green with a tick at or under the limit, red over it. |
 | | **Volume** | Turning the volume shows a small card at the top of the map for 2 s: a speaker, the level as a bar and the number (MUTE when muted). |
 | | **Album art and now playing** | With lyrics off: a card with the cover, title, artist, progress and times. Covers come from the car first (CarPlay / Android Auto, no internet needed), then Deezer, iTunes and MusicBrainz / Cover Art Archive. A new cover grows into place. |
 
@@ -177,7 +177,7 @@ On the bench, `ROI_VIDEO_MIRROR` and `ROI_VIDEO_WANT` point the video files away
 - Engine and widget reference: `shared/hud.js`; shaders: `shared/shaders.js`; colours: `shared/hud_themes.js`
 - Full notes: [docs/cluster-media.md](docs/cluster-media.md); bench: [bench/README.md](bench/README.md)
 
-The project is currently **0.3.21**.
+The project is currently **0.3.22**.
 
 ## Credits and licences
 
